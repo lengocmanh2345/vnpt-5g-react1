@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background-color: #f8fafc;
+  /* Tạo hiệu ứng nền lưới mờ (Mesh Gradient) cực trendy cho GenZ */
+  background-image: 
+    radial-gradient(at 0% 0%, hsla(210,100%,93%,1) 0, transparent 50%), 
+    radial-gradient(at 50% 0%, hsla(28,100%,94%,1) 0, transparent 50%), 
+    radial-gradient(at 100% 0%, hsla(189,100%,94%,1) 0, transparent 50%);
+  background-attachment: fixed;
+}
+
+/* Hiệu ứng chữ Gradient */
+.text-gradient {
+  background: linear-gradient(135deg, #005BAA 0%, #00E5FF 100%);
+  -webkit-background-clip: text;
+  -background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.text-gradient-orange {
+  background: linear-gradient(135deg, #F37021 0%, #FFB347 100%);
+  -webkit-background-clip: text;
+  -background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* --- HIỆU ỨNG CHO TOAST THÔNG BÁO --- */
+@keyframes slide-in {
+  from { 
+    transform: translateX(100%); 
+    opacity: 0; 
+  }
+  to { 
+    transform: translateX(0); 
+    opacity: 1; 
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out forwards;
+}

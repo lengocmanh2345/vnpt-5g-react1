@@ -1,0 +1,17 @@
+/* Hiệu ứng cho trang nhân viên */
+.nv-dau {
+  background: linear-gradient(110deg, #005baa, #6d28d9, #db2777, #005baa);
+  background-size: 300% 100%;
+  animation: nv-doi-mau 14s ease infinite;
+}
+
+.nv-hien { animation: nv-hien 0.3s ease both; }
+.nv-bay { animation: nv-bay 3.5s ease-in-out infinite; }
+
+@keyframes nv-doi-mau { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes nv-hien { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes nv-bay { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-dau, .nv-hien, .nv-bay { animation: none; }
+}

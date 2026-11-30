@@ -1,0 +1,165 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import AdminLayout from '../../components/AdminLayout';
+import Toast from '../../components/Toast';
+import { docYeuCau, theoDoiYeuCau, getTrangThaiInfo } from '../../utils/yeuCau';
+import { gopKhachHang } from '../../utils/khachHang';
+import { NhanLoai } from '../../components/ThongTinLoai';
+
+const NHOM = {
+  DANG_DUNG: { text: 'Đang sử dụng', color: 'bg-green-100 text-green-800' },
+  DANG_DANG_KY: { text: 'Đang đăng ký', color: 'bg-yellow-100 text-yellow-800' },
+  CHUA_CO_GOI: { text: 'Chưa có gói', color: 'bg-gray-100 text-gray-600' },
+};
+
+const layDanhSach = () => {
+  let taiKhoan = [];
+  try {
+    taiKhoan = JSON.parse(localStorage.getItem('customers')) || [];
+  } catch {
+    // dữ liệu hỏng thì bỏ qua
+  }
+  return gopKhachHang(taiKhoan, docYeuCau());
+};
+
+export default function QuanLyKhachHangPage() {
+  const [khachHang, setKhachHang] = useState(layDanhSach);
+  const [tuKhoa, setTuKhoa] = useState('');
+  const [locNhom, setLocNhom] = useState('ALL');
+  const [sdtChon, setSdtChon] = useState(null);
+  const [toast, setToast] = useState(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!localStorage.getItem('adminToken')) {
+      navigate('/admin/login');
+      return;
+    }
+    return theoDoiYeuCau(() => setKhachHang(layDanhSach()));
+  }, [navigate]);
+
+  const tim = tuKhoa.trim().toLowerCase();
+  const hienThi = khachHang.filter((kh) =>
+    (locNhom === 'ALL' || kh.nhom === locNhom) &&
+    (!tim || [kh.hoTen, kh.sdt, kh.diaChi].some((v) => String(v || '').toLowerCase().includes(tim)))
+  );
+  const chiTiet = khachHang.find((kh) => kh.sdt === sdtChon);
+
+  // Hàm copy SĐT (nếu cần dùng cho các nền tảng khác)
+  const handleCopyPhone = async (sdt) => {
+    try {
+      await navigator.clipboard.writeText(sdt);
+      setToast({ message: `Đã sao chép SĐT: ${sdt}`, type: 'success' });
+    } catch {
+      setToast({ message: 'Không sao chép được SĐT!', type: 'error' });
+    }
+  };
+
+  return (
+    <AdminLayout>
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">Quản Lý Khách Hàng</h1>
+        <span className="bg-blue-100 text-vnpt-blue font-bold px-4 py-2 rounded-xl">
+          Hiển thị: {hienThi.length}/{khachHang.length} khách hàng
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-3 mb-4">
+        <input type="search" value={tuKhoa} onChange={(e) => setTuKhoa(e.target.value)}
+          placeholder="Tìm tên, SĐT, địa chỉ..." aria-label="Tìm khách hàng"
+          className="px-4 py-2 border rounded-lg bg-white w-72 outline-none focus:ring-2 focus:ring-vnpt-blue" />
+        <select value={locNhom} onChange={(e) => setLocNhom(e.target.value)} aria-label="Lọc khách hàng"
+          className="px-4 py-2 border rounded-lg bg-white outline-none focus:ring-2 focus:ring-vnpt-blue">
+          <option value="ALL">Tất cả khách hàng</option>
+          {Object.entries(NHOM).map(([ma, n]) => <option key={ma} value={ma}>{n.text}</option>)}
+        </select>
+      </div>
+
+      <div className="bg-white rounded-2xl shadow-soft overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-gray-50 text-gray-500 text-sm">
+              <th className="p-4 font-semibold">Khách hàng</th>
+              <th className="p-4 font-semibold">Số điện thoại</th>
+              <th className="p-4 font-semibold">Gói cước đang dùng</th>
+              <th className="p-4 font-semibold">Địa chỉ</th>
+              <th className="p-4 font-semibold text-center">Trạng thái</th>
+              <th className="p-4 font-semibold text-center">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hienThi.length === 0 ? (
+              <tr><td colSpan="6" className="text-center p-8 text-gray-400">Không tìm thấy khách hàng.</td></tr>
+            ) : (
+              hienThi.map((kh) => (
+                <tr key={kh.sdt} className="border-t border-gray-100 hover:bg-gray-50 transition-colors">
+                  <td className="p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-blue-50 text-vnpt-blue flex items-center justify-center font-bold">
+                        {(kh.hoTen || '?').charAt(0)}
+                      </div>
+                      <span className="font-bold text-gray-800">{kh.hoTen}</span>
+                    </div>
+                  </td>
+                  <td className="p-4 font-semibold text-vnpt-blue">{kh.sdt}</td>
+                  <td className="p-4">{kh.goiDangDung.join(', ') || <span className="text-gray-400">Chưa có</span>}</td>
+                  <td className="p-4 text-gray-600 text-sm max-w-xs truncate" title={kh.diaChi}>{kh.diaChi}</td>
+                  <td className="p-4 text-center">
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap ${NHOM[kh.nhom].color}`}>
+                      {NHOM[kh.nhom].text}
+                    </span>
+                  </td>
+                  <td className="p-4">
+                    <div className="flex justify-center gap-2">
+                      <button onClick={() => setSdtChon(kh.sdt)} className="px-3 h-9 rounded-full bg-vnpt-blue text-white text-xs font-bold">Chi tiết</button>
+                      <a href={`tel:${kh.sdt}`} title="Gọi điện"
+                        className="w-9 h-9 rounded-full bg-green-50 text-green-600 flex items-center justify-center hover:bg-green-500 hover:text-white">📞</a>
+                      <a href={`https://zalo.me/${kh.sdt}`} target="_blank" rel="noreferrer" title="Nhắn Zalo"
+                        className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center hover:bg-blue-500 hover:text-white font-bold text-xs">Zalo</a>
+                      <button onClick={() => handleCopyPhone(kh.sdt)} title="Sao chép SĐT"
+                        className="w-9 h-9 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-gray-200">📋</button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {chiTiet && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl p-8 w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b pb-3 mb-4">
+              <h2 className="text-xl font-bold text-gray-800">{chiTiet.hoTen}</h2>
+              <button onClick={() => setSdtChon(null)} aria-label="Đóng" className="text-3xl leading-none text-gray-400 hover:text-red-500">&times;</button>
+            </div>
+            <p className="text-sm">SĐT: <strong>{chiTiet.sdt}</strong></p>
+            <p className="text-sm">CCCD: <strong>{chiTiet.cccd || 'Chưa cung cấp'}</strong></p>
+            <p className="text-sm mb-5">Địa chỉ: <strong>{chiTiet.diaChi}</strong></p>
+
+            <h3 className="font-bold text-gray-700 mb-3">Lịch sử yêu cầu ({chiTiet.yeuCau.length})</h3>
+            {chiTiet.yeuCau.length === 0 && <p className="text-sm text-gray-400">Khách chưa gửi yêu cầu nào.</p>}
+            <ul className="space-y-2">
+              {[...chiTiet.yeuCau].reverse().map((y) => {
+                const info = getTrangThaiInfo(y.trangThai, y.loaiYeuCau);
+                return (
+                  <li key={y.id} className="border rounded-xl p-3 flex justify-between items-center gap-3">
+                    <div className="text-sm">
+                      <p><strong className="text-vnpt-blue">{y.maYeuCau}</strong> • {y.tenGoi}</p>
+                      <div className="my-1"><NhanLoai yc={y} /></div>
+                      <p className="text-gray-500">Ngày tạo: {y.ngayTao} • Người xử lý: {y.phanCong?.hoTen || 'Chưa ghi nhận'}</p>
+                    </div>
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap ${info.color}`}>{info.text}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
+    </AdminLayout>
+  );
+}

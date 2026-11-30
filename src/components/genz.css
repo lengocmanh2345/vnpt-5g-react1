@@ -1,0 +1,50 @@
+/* Hiệu ứng cho trang chủ phong cách trẻ trung */
+.genz-nen {
+  background: linear-gradient(120deg, #021b3f, #005baa, #4c1d95, #06306b);
+  background-size: 300% 300%;
+  animation: genz-doi-mau 12s ease infinite;
+}
+.genz-chu {
+  background: linear-gradient(90deg, #fde047, #fb923c, #f472b6, #67e8f9, #fde047);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: genz-chay-mau 6s linear infinite;
+}
+.genz-bay { animation: genz-bay 4s ease-in-out infinite; }
+.genz-bay-cham { animation: genz-bay 6s ease-in-out infinite reverse; }
+.genz-song { animation: genz-song 2.4s ease-out infinite; }
+.genz-dai { animation: genz-chay-ngang 25s linear infinite; }
+.genz-khung:hover .genz-dai { animation-play-state: paused; }
+
+/* Nút có vệt sáng lướt qua */
+.genz-nut { position: relative; overflow: hidden; }
+.genz-nut::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -75%;
+  width: 40%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.3);
+  transform: skewX(-20deg);
+  animation: genz-luot 3s ease-in-out infinite;
+}
+
+/* Khối hiện dần khi cuộn tới */
+.genz-an { opacity: 0; transform: translateY(40px); }
+.genz-hien { opacity: 1; transition: opacity 0.7s ease, transform 0.7s ease; }
+
+@keyframes genz-doi-mau { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes genz-chay-mau { to { background-position: 300% 0; } }
+@keyframes genz-bay { 0%, 100% { translate: 0 0; } 50% { translate: 0 -16px; } }
+@keyframes genz-song { 0% { scale: 0.6; opacity: 0.8; } 100% { scale: 1.8; opacity: 0; } }
+@keyframes genz-chay-ngang { to { transform: translateX(-50%); } }
+@keyframes genz-luot { 0% { left: -75%; } 45%, 100% { left: 140%; } }
+
+/* Tắt chuyển động nếu người dùng chọn giảm hiệu ứng */
+@media (prefers-reduced-motion: reduce) {
+  .genz-nen, .genz-chu, .genz-bay, .genz-bay-cham, .genz-song, .genz-dai, .genz-nut::after { animation: none; }
+  .genz-an { opacity: 1; transform: none; }
+}
