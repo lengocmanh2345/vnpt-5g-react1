@@ -1,3 +1,4 @@
+// Danh sách tin nhắn kiểu ứng dụng chat: gộp nhóm, mốc giờ, ảnh đại diện, trạng thái đã xem
 const KHOANG_CACH_NHOM = 10 * 60 * 1000; // cách nhau quá 10 phút thì hiện mốc giờ mới
 
 const cungNguoi = (a, b) => !!a && !!b && a.loai === b.loai && a.hoTen === b.hoTen;
@@ -10,7 +11,7 @@ const mocGio = (tin) =>
 
 // anhKhach: ảnh đại diện của khách. coDaXem: khách này có ghi nhận "đã xem" hay không
 export default function KhungTinNhan({ danhSach, anhKhach, coDaXem }) {
-  return danhSach.map((tin, i) => {
+  return <>{danhSach.map((tin, i) => {
     const truoc = danhSach[i - 1];
     const sau = danhSach[i + 1];
     const hienGio = cachXa(truoc, tin);
@@ -27,23 +28,23 @@ export default function KhungTinNhan({ danhSach, anhKhach, coDaXem }) {
       <div key={tin.id} className={`nv-hien ${dauNhom ? 'mt-3' : 'mt-0.5'}`}>
         {hienGio && <p className="text-center text-xs font-semibold text-gray-400 my-3">{mocGio(tin)}</p>}
         {dauNhom && (
-          <p className={`text-[11px] text-gray-400 mb-1 ${cuaToi ? 'text-right mr-1' : 'ml-11'}`}>
+          <p className={`text-[11px] text-gray-400 mb-1 ${cuaToi ? 'text-right mr-1' : 'ml-10'}`}>
             {laBot ? 'Bot AI (Tự động)' : tin.hoTen}
           </p>
         )}
         <div className={`flex items-end gap-2 ${cuaToi ? 'justify-end' : 'justify-start'}`}>
           {!cuaToi && (
-            <div className="w-9 shrink-0">
+            <div className="w-8 shrink-0">
               {cuoiNhom && (laBot
-                ? <span aria-hidden="true" className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">🤖</span>
+                ? <span aria-hidden="true" className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 text-[11px] font-bold flex items-center justify-center">AI</span>
                 : anhKhach)}
             </div>
           )}
           <div title={tin.ngayTao}
-            className={`max-w-[70%] px-4 py-2 rounded-3xl text-[15px] leading-snug whitespace-pre-wrap break-words ${goc} ${
+            className={`max-w-[70%] px-3.5 py-2 rounded-2xl text-[14px] leading-snug whitespace-pre-wrap break-words ${goc} ${
               cuaToi
-                ? 'bg-gradient-to-br from-blue-500 to-violet-600 text-white'
-                : laBot ? 'bg-violet-100 text-violet-900' : 'bg-gray-100 text-gray-900'
+                ? 'bg-blue-600 text-white'
+                : laBot ? 'bg-indigo-50 text-indigo-900' : 'bg-white border border-slate-200 text-slate-800'
             }`}>
             {tin.noiDung}
           </div>
@@ -55,5 +56,5 @@ export default function KhungTinNhan({ danhSach, anhKhach, coDaXem }) {
         )}
       </div>
     );
-  });
+  })}</>;
 }

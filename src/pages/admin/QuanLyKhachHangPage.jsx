@@ -5,6 +5,8 @@ import Toast from '../../components/Toast';
 import { docYeuCau, theoDoiYeuCau, getTrangThaiInfo } from '../../utils/yeuCau';
 import { gopKhachHang } from '../../utils/khachHang';
 import { NhanLoai } from '../../components/ThongTinLoai';
+import BoLocNgay from '../../components/BoLocNgay';
+import { trongKhoang } from '../../utils/locNgay';
 
 const NHOM = {
   DANG_DUNG: { text: 'Đang sử dụng', color: 'bg-green-100 text-green-800' },
@@ -28,6 +30,7 @@ export default function QuanLyKhachHangPage() {
   const [locNhom, setLocNhom] = useState('ALL');
   const [sdtChon, setSdtChon] = useState(null);
   const [toast, setToast] = useState(null);
+  const [ngayLoc, setNgayLoc] = useState({ tu: '', den: '' });
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -41,6 +44,8 @@ export default function QuanLyKhachHangPage() {
   const tim = tuKhoa.trim().toLowerCase();
   const hienThi = khachHang.filter((kh) =>
     (locNhom === 'ALL' || kh.nhom === locNhom) &&
+    // Có lọc ngày thì chỉ giữ khách có yêu cầu được gửi trong khoảng đó
+    ((!ngayLoc.tu && !ngayLoc.den) || kh.yeuCau.some((y) => trongKhoang(y, ngayLoc.tu, ngayLoc.den))) &&
     (!tim || [kh.hoTen, kh.sdt, kh.diaChi].some((v) => String(v || '').toLowerCase().includes(tim)))
   );
   const chiTiet = khachHang.find((kh) => kh.sdt === sdtChon);
@@ -66,7 +71,7 @@ export default function QuanLyKhachHangPage() {
         </span>
       </div>
 
-      <div className="flex flex-wrap gap-3 mb-4">
+      <div className="flex flex-wrap gap-3 mb-3">
         <input type="search" value={tuKhoa} onChange={(e) => setTuKhoa(e.target.value)}
           placeholder="Tìm tên, SĐT, địa chỉ..." aria-label="Tìm khách hàng"
           className="px-4 py-2 border rounded-lg bg-white w-72 outline-none focus:ring-2 focus:ring-vnpt-blue" />
@@ -75,6 +80,13 @@ export default function QuanLyKhachHangPage() {
           <option value="ALL">Tất cả khách hàng</option>
           {Object.entries(NHOM).map(([ma, n]) => <option key={ma} value={ma}>{n.text}</option>)}
         </select>
+      </div>
+
+      <div className="mb-4">
+        <BoLocNgay nhan="Ngày gửi yêu cầu:" tu={ngayLoc.tu} den={ngayLoc.den} onChange={setNgayLoc} />
+        {(ngayLoc.tu || ngayLoc.den) && (
+          <p className="text-xs text-gray-500 mt-2">Chỉ hiện khách có yêu cầu gửi trong khoảng ngày này; khách chưa gửi yêu cầu nào sẽ được ẩn.</p>
+        )}
       </div>
 
       <div className="bg-white rounded-2xl shadow-soft overflow-x-auto">

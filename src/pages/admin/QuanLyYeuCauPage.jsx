@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import BoLocNgay from '../../components/BoLocNgay';
+import { trongKhoang } from '../../utils/locNgay';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout';
 import Toast from '../../components/Toast';
@@ -20,6 +22,7 @@ export default function QuanLyYeuCauPage() {
   const [chiTonDong, setChiTonDong] = useState(false);
   const [filterLoai, setFilterLoai] = useState('ALL');
   const [toast, setToast] = useState(null);
+  const [ngayLoc, setNgayLoc] = useState({ tu: '', den: '' });
 
   const navigate = useNavigate();
   // Lấy từ danh sách mới nhất để cửa sổ chi tiết tự cập nhật
@@ -59,6 +62,7 @@ export default function QuanLyYeuCauPage() {
     (!chiTonDong || layCanhBao(yc)) &&
     (filterLoai === 'ALL' || layLoai(yc) === filterLoai) &&
     (filterTrangThai === 'ALL' || yc.trangThai === filterTrangThai) &&
+    trongKhoang(yc, ngayLoc.tu, ngayLoc.den) &&
     (!tim || [yc.maYeuCau, yc.sdt, yc.hoTen].some((v) => String(v || '').toLowerCase().includes(tim)))
   );
 
@@ -66,7 +70,7 @@ export default function QuanLyYeuCauPage() {
     <AdminLayout>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div className="flex flex-wrap gap-3 justify-between items-center mb-8">
+      <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
         <h1 className="text-3xl font-bold text-gray-800">Quản Lý Yêu Cầu</h1>
         <div className="flex flex-wrap gap-2">
           <input
@@ -103,6 +107,10 @@ export default function QuanLyYeuCauPage() {
             ⬇️ Xuất CSV ({filteredData.length})
           </button>
         </div>
+      </div>
+
+      <div className="mb-6">
+        <BoLocNgay tu={ngayLoc.tu} den={ngayLoc.den} onChange={setNgayLoc} />
       </div>
 
       {(soTonDong > 0 || chiTonDong) && (

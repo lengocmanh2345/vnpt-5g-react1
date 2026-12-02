@@ -5,6 +5,7 @@ import TheLichHen from '../../components/TheLichHen';
 import BoSungHoSo from '../../components/BoSungHoSo';
 import { NhanLoai, NoiDungYeuCau } from '../../components/ThongTinLoai';
 import Toast from '../../components/Toast'; 
+import { IconDangXuat } from '../../components/BieuTuong';
 import { getTrangThaiInfo, tenHanhDong, docYeuCau, theoDoiYeuCau, huyYeuCau } from '../../utils/yeuCau';
 
 export default function LichSuDonHangPage() {
@@ -123,8 +124,8 @@ export default function LichSuDonHangPage() {
             <Link to="/thong-tin-ca-nhan" className="border border-vnpt-blue text-vnpt-blue px-5 py-2 rounded-xl font-bold hover:bg-blue-50">
               ✏️ Thông tin cá nhân
             </Link>
-            <button onClick={handleDangXuat} className="text-red-500 font-bold hover:underline px-4 py-2">
-              Đăng xuất
+            <button onClick={handleDangXuat} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-slate-600 font-semibold hover:bg-slate-100 transition-colors">
+              <IconDangXuat /> Đăng xuất
             </button>
           </div>
         </div>

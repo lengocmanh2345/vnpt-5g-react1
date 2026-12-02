@@ -71,8 +71,8 @@ export default function Header() {
           )}
           {customerPhone && <ChuongThongBao key={customerPhone} sdt={customerPhone} />}
           {customerPhone ? (
-            <Link to="/lich-su-don-hang" className="flex items-center gap-2 text-vnpt-blue font-bold hover:text-vnpt-orange transition-colors">
-              <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-lg shadow-sm border border-blue-100">
+            <Link to="/lich-su-don-hang" className="flex items-center gap-2 p-1 md:pr-4 rounded-full border border-blue-200 bg-white text-vnpt-blue font-bold hover:border-vnpt-orange hover:text-vnpt-orange hover:shadow-sm transition-all">
+              <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center text-lg">
                 👤
               </div>
               <span className="hidden md:block">Tài khoản</span>

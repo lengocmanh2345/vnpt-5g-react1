@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout';
+import BoLocNgay from '../../components/BoLocNgay';
+import { trongKhoang } from '../../utils/locNgay';
 import {
   docTatCa, laGuest, aiDangBat, theoDoiThayDoi,
 } from '../../utils/chatStorage';
@@ -20,6 +22,7 @@ export default function QuanLyTuVanPage() {
   const [tatCaTin, setTatCaTin] = useState(docTatCa);
   const [tab, setTab] = useState('THANH_VIEN');
   const [selectedKhach, setSelectedKhach] = useState(null);
+  const [ngayLoc, setNgayLoc] = useState({ tu: '', den: '' });
   const chatEndRef = useRef(null);
   const navigate = useNavigate();
 
@@ -46,6 +49,7 @@ export default function QuanLyTuVanPage() {
         timestamp: tinMoiNhat.thoiDiem || 0,
       };
     })
+    .filter((k) => (!ngayLoc.tu && !ngayLoc.den) || (nhom.get(k.maChat) || []).some((t) => trongKhoang(t, ngayLoc.tu, ngayLoc.den)))
     .sort((a, b) => b.timestamp - a.timestamp);
 
   const danhSachTheoTab = danhSachKhach.filter((k) => nhomCua(k.maChat) === tab);
@@ -76,10 +80,23 @@ export default function QuanLyTuVanPage() {
 
   return (
     <AdminLayout>
-      <div className="h-[calc(100vh-100px)] flex bg-white rounded-2xl shadow-soft overflow-hidden border border-gray-100 relative">
+      <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
+        <h1 className="text-3xl font-bold text-gray-800">Quản Lý Tư Vấn</h1>
+        <span className="bg-blue-100 text-vnpt-blue font-bold px-4 py-2 rounded-xl">
+          {danhSachKhach.length} cuộc trò chuyện
+        </span>
+      </div>
+
+      <div className="mb-4">
+        <BoLocNgay nhan="Ngày nhắn tin:" tu={ngayLoc.tu} den={ngayLoc.den} onChange={setNgayLoc} />
+        {(ngayLoc.tu || ngayLoc.den) && (
+          <p className="text-xs text-gray-500 mt-2">Chỉ hiện các cuộc trò chuyện có tin nhắn trong khoảng ngày này. Mở một cuộc trò chuyện sẽ thấy toàn bộ tin nhắn.</p>
+        )}
+      </div>
+
+      <div className="h-[calc(100vh-260px)] min-h-[420px] flex bg-white rounded-2xl shadow-soft overflow-hidden">
         <div className="w-1/3 border-r border-gray-100 flex flex-col bg-gray-50">
           <div className="p-4 border-b bg-white">
-            <h2 className="text-xl font-bold text-gray-800 mb-3">Hộp thư hỗ trợ</h2>
             <div className="flex gap-2">
               {CAC_TAB.map((t) => {
                 const ds = danhSachKhach.filter((k) => nhomCua(k.maChat) === t.ma);
@@ -88,7 +105,7 @@ export default function QuanLyTuVanPage() {
                   <button
                     key={t.ma}
                     onClick={() => chuyenTab(t.ma)}
-                    className={`flex-1 py-2 rounded-xl text-sm font-bold transition-colors ${
+                    className={`flex-1 py-2 rounded-lg text-sm font-bold transition-colors ${
                       tab === t.ma ? 'bg-vnpt-blue text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                     }`}
                   >
@@ -104,7 +121,7 @@ export default function QuanLyTuVanPage() {
 
           <div className="flex-1 overflow-y-auto">
             {danhSachTheoTab.length === 0 ? (
-              <p className="text-center text-sm text-gray-400 mt-10">Chưa có cuộc trò chuyện nào.</p>
+              <p className="text-center text-sm text-gray-400 mt-10">{ngayLoc.tu || ngayLoc.den ? 'Không có cuộc trò chuyện trong khoảng ngày này.' : 'Chưa có cuộc trò chuyện nào.'}</p>
             ) : (
               danhSachTheoTab.map((khach) => (
                 <div

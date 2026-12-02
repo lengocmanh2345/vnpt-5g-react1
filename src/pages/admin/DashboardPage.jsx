@@ -16,6 +16,8 @@ import { DANH_SACH_TRANG_THAI, LOAI_YEU_CAU, docYeuCau } from '../../utils/yeuCa
 import { docTatCa } from '../../utils/chatStorage';
 import { layDanhSachNhanVien } from '../../utils/auth';
 import { tinhThongKe } from '../../utils/thongKe';
+import { trongKhoang } from '../../utils/locNgay';
+import BoLocNgay from '../../components/BoLocNgay';
 
 // Đăng ký các thành phần của Chart.js
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Title, Tooltip, Legend);
@@ -36,12 +38,15 @@ const MAU_GOI = [
   '#22c55e', '#eab308', '#ef4444', '#6366f1', '#14b8a6',
 ];
 
-const layThongKe = () => tinhThongKe(docYeuCau(), docTatCa(), layDanhSachNhanVien());
+// Chỉ tính các yêu cầu có ngày tạo nằm trong khoảng đã chọn (không chọn thì tính tất cả)
+const layThongKe = (tu = '', den = '') =>
+  tinhThongKe(docYeuCau().filter((y) => trongKhoang(y, tu, den)), docTatCa(), layDanhSachNhanVien());
 
 const hienDiem = ({ diem, soLuot }) => (soLuot ? `${diem.toFixed(1)} ★ (${soLuot} lượt)` : 'Chưa có');
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState(layThongKe);
+  const [ngayLoc, setNgayLoc] = useState({ tu: '', den: '' });
+  const [stats, setStats] = useState(() => layThongKe());
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -51,7 +56,7 @@ export default function DashboardPage() {
     }
     // Tự cập nhật khi có thay đổi
     const capNhat = () => {
-      const moi = layThongKe();
+      const moi = layThongKe(ngayLoc.tu, ngayLoc.den);
       setStats((cu) => (JSON.stringify(cu) === JSON.stringify(moi) ? cu : moi));
     };
     capNhat();
@@ -61,7 +66,7 @@ export default function DashboardPage() {
       window.removeEventListener('storage', capNhat);
       clearInterval(duPhong);
     };
-  }, [navigate]);
+  }, [navigate, ngayLoc.tu, ngayLoc.den]);
 
   const the = [
     { nhan: 'Tổng yêu cầu', giaTri: stats.tong, mau: 'border-vnpt-blue', to: '/admin/quan-ly-yeu-cau' },
@@ -96,7 +101,17 @@ export default function DashboardPage() {
 
   return (
     <AdminLayout>
-      <h1 className="text-3xl font-bold text-gray-800 mb-8">Tổng Quan Hệ Thống</h1>
+      <h1 className="text-3xl font-bold text-gray-800 mb-4">Tổng Quan Hệ Thống</h1>
+
+      <div className="mb-8">
+        <BoLocNgay tu={ngayLoc.tu} den={ngayLoc.den} onChange={setNgayLoc} />
+        {(ngayLoc.tu || ngayLoc.den) && (
+          <p className="text-xs text-gray-500 mt-2">
+            Đang thống kê các yêu cầu tạo {ngayLoc.tu ? `từ ${ngayLoc.tu.split('-').reverse().join('/')}` : ''}{ngayLoc.den ? ` đến ${ngayLoc.den.split('-').reverse().join('/')}` : ''}.
+            Ô "Chat chờ nhân viên" luôn là số hiện tại.
+          </p>
+        )}
+      </div>
 
       {/* Thẻ thống kê */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">

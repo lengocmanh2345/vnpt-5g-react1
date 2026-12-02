@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import BoLocNgay from '../../components/BoLocNgay';
+import { trongKhoang } from '../../utils/locNgay';
 import { useNavigate } from 'react-router-dom';
-import NutChuyenTrang from '../../components/NutChuyenTrang';
+import { TieuDeNhanVien, SoLieuNhanVien } from '../../components/NhanVienKhung';
+import { IconChat } from '../../components/BieuTuong';
 import HenLichLapDat from '../../components/HenLichLapDat';
 import TheLichHen from '../../components/TheLichHen';
 import { NhanLoai, NoiDungYeuCau } from '../../components/ThongTinLoai';
@@ -38,6 +41,7 @@ export default function XuLyYeuCauPage() {
   const [idChon, setIdChon] = useState(null);
   const [phanHoi, setPhanHoi] = useState('');
   const [thongBao, setThongBao] = useState('');
+  const [ngayLoc, setNgayLoc] = useState({ tu: '', den: '' });
 
   const taiLai = () => setDanhSach(docYeuCau());
   useEffect(() => theoDoiYeuCau(() => setDanhSach(docYeuCau())), []);
@@ -45,9 +49,17 @@ export default function XuLyYeuCauPage() {
 
   if (!nhanVien) return null;
 
-  const hienThi = danhSach.filter((y) => y.phanCong?.taiKhoan === nhanVien.taiKhoan).reverse();
+  const hienThi = danhSach.filter((y) => y.phanCong?.taiKhoan === nhanVien.taiKhoan && trongKhoang(y, ngayLoc.tu, ngayLoc.den)).reverse();
   const yc = hienThi.find((y) => y.id === idChon);
   const soTonDong = hienThi.filter((y) => layCanhBao(y)).length;
+  // Số liệu tính trên tất cả đơn của tôi, không phụ thuộc bộ lọc ngày
+  const donCuaToi = danhSach.filter((y) => y.phanCong?.taiKhoan === nhanVien.taiKhoan);
+  const soLieu = [
+    { ten: 'Đang xử lý', so: donCuaToi.filter((y) => !daKetThuc(y.trangThai)).length, mau: 'border-l-blue-600' },
+    { ten: 'Cần xử lý gấp', so: donCuaToi.filter((y) => layCanhBao(y)).length, mau: 'border-l-orange-500' },
+    { ten: 'Khách đã bổ sung', so: donCuaToi.filter((y) => y.boSung?.daBoSung && !daKetThuc(y.trangThai)).length, mau: 'border-l-gray-400' },
+    { ten: 'Hoàn tất', so: donCuaToi.filter((y) => y.trangThai === 'HOAN_TAT').length, mau: 'border-l-emerald-600' },
+  ];
 
   const chon = (id) => {
     setIdChon(id);
@@ -77,18 +89,15 @@ export default function XuLyYeuCauPage() {
 
   return (
     <div className="h-screen flex flex-col bg-gray-50">
-      <header className="bg-vnpt-blue text-white px-4 py-3 flex flex-wrap gap-2 justify-between items-center">
-        <h1 className="font-bold">Xử lý yêu cầu dịch vụ</h1>
-        <div className="flex items-center gap-3 text-sm">
-          <NutChuyenTrang to="/tu-van" soMoi={tinChatMoi}>💬 Chat tư vấn</NutChuyenTrang>
-          <span>{nhanVien.hoTen}</span>
-          <button onClick={dangXuat} className="bg-white/20 px-3 py-1.5 rounded-lg font-bold">Đăng xuất</button>
-        </div>
-      </header>
+      <TieuDeNhanVien tieuDe="Xử lý yêu cầu dịch vụ" tenNhanVien={nhanVien.hoTen} chuyenDen={{ to: '/tu-van', nhan: 'Chat tư vấn', icon: <IconChat />, soMoi: tinChatMoi }} onDangXuat={dangXuat} />
+      <SoLieuNhanVien soLieu={soLieu} />
 
       <div className="flex-1 min-h-0 flex flex-col md:flex-row">
         <aside className="md:w-1/3 h-2/5 md:h-auto flex flex-col bg-white border-r">
           <h2 className="p-4 border-b font-bold text-gray-800">Đơn của tôi ({hienThi.length})</h2>
+          <div className="px-4 py-3 border-b bg-gray-50">
+            <BoLocNgay tu={ngayLoc.tu} den={ngayLoc.den} onChange={setNgayLoc} />
+          </div>
           {soTonDong > 0 && (
             <p className="px-4 py-2 bg-red-50 text-red-700 text-sm font-bold">⏰ {soTonDong} đơn cần xử lý gấp</p>
           )}
