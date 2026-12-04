@@ -110,6 +110,37 @@ Ghi chú kỹ thuật:
 - `vercel.json` chuyển mọi đường dẫn về `index.html` để React Router xử lý (tải lại `/admin/dashboard` không bị 404).
 - Chỉ cổng 5000 (API) được mở ra ngoài; MySQL (3306) không bao giờ lộ ra Internet.
 
+## Triển khai luôn chạy (Railway + Vercel)
+
+Không phụ thuộc máy cá nhân: MySQL và backend chạy trên Railway, frontend trên Vercel.
+
+```
+Trình duyệt ──► Vercel (frontend) ──► Railway: backend Express ──mạng nội bộ──► Railway: MySQL
+```
+
+1. Railway → New Project → **Database → MySQL**.
+2. Trong cùng project → **New → GitHub Repo** → chọn repo này. Ở service vừa tạo:
+   - Settings → **Root Directory** = `vnpt-5g-backend`
+   - Variables (tham chiếu biến của service MySQL):
+     ```
+     DB_HOST=${{MySQL.MYSQLHOST}}
+     DB_PORT=${{MySQL.MYSQLPORT}}
+     DB_USER=${{MySQL.MYSQLUSER}}
+     DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}
+     DB_NAME=${{MySQL.MYSQLDATABASE}}
+     DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true
+     DB_AUTO_INIT=true
+     JWT_SECRET=<chuỗi ngẫu nhiên ≥ 32 ký tự>
+     CORS_ORIGINS=https://<ten-du-an>.vercel.app
+     ```
+   - Settings → Networking → **Generate Domain** → được `https://<ten>.up.railway.app`.
+3. Lần chạy đầu, `DB_AUTO_INIT=true` làm backend tự chạy `schema.sql` + `seed.sql` (`database/khoiTao.js`) nếu CSDL trống.
+4. Vercel → `VITE_API_URL = https://<ten>.up.railway.app/api` → Redeploy.
+
+Ghi chú kỹ thuật:
+- `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true`: MySQL 8+ xác thực bằng `caching_sha2_password`; khi kết nối không TLS, client phải xin khóa RSA của máy chủ. Chấp nhận được vì backend và MySQL nói chuyện qua mạng nội bộ của Railway, không đi ra Internet.
+- Gói Free của Railway cho dịch vụ "ngủ" khi không có truy cập; request đầu tiên sau đó chậm vài giây.
+
 ## Trợ lý AI (không bắt buộc)
 
 Đặt `GEMINI_API_KEY` trong `vnpt-5g-backend/.env`. Khóa chỉ nằm ở máy chủ; trình duyệt không bao giờ nhận được.
