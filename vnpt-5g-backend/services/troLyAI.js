@@ -53,12 +53,13 @@ const goiGemini = async (prompt) => {
   }
 };
 
-// Chạy nền sau khi khách gửi tin: chỉ trả lời khi AI đang bật và chưa có nhân viên nhận chat
+// Chạy nền sau khi khách gửi tin: trả lời khi AI đang bật cho cuộc chat này.
+// Nút "AI bật/tắt" của nhân viên phụ trách quyết định – nhân viên muốn tự trả lời thì tắt AI.
 const traLoiTuDong = async (chatKey) => {
   if (!coAI()) return;
   try {
-    const [[phien]] = await db.query('SELECT ai_off, staff_id FROM chat_sessions WHERE chat_key = ?', [chatKey]);
-    if (!phien || phien.ai_off || phien.staff_id) return;
+    const [[phien]] = await db.query('SELECT ai_off FROM chat_sessions WHERE chat_key = ?', [chatKey]);
+    if (!phien || phien.ai_off) return;
     const [goi] = await db.query("SELECT name, price, speed, data_limit, customer_type FROM service_packages WHERE status = 'active' ORDER BY price");
     const [lichSu] = await db.query(
       'SELECT loai, message FROM (SELECT id, loai, message FROM chat_messages WHERE chat_key = ? ORDER BY id DESC LIMIT 10) t ORDER BY id', [chatKey]);
