@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
-import { coQuyen, TRANG_DANG_NHAP } from '../utils/auth';
 
 export default function RequireRole({ vaiTro }) {
-  const [, veLai] = useState(0);
+  const token = localStorage.getItem('token');
+  const userStr = localStorage.getItem('user');
+  
+  if (!token || !userStr) {
+    return <Navigate to="/khach-hang/dang-nhap" replace />;
+  }
 
-  // Đăng xuất ở tab khác thì tab này cũng được kiểm tra lại
-  useEffect(() => {
-    const kiemTra = () => veLai((n) => n + 1);
-    window.addEventListener('storage', kiemTra);
-    return () => window.removeEventListener('storage', kiemTra);
-  }, []);
-
-  return coQuyen(vaiTro) ? <Outlet /> : <Navigate to={TRANG_DANG_NHAP} replace />;
+  try {
+    const user = JSON.parse(userStr);
+    if (user.role !== vaiTro) {
+      return <Navigate to="/" replace />;
+    }
+    return <Outlet />;
+  } catch {
+    return <Navigate to="/khach-hang/dang-nhap" replace />;
+  }
 }

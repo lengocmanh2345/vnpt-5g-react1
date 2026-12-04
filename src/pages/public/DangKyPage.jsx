@@ -1,9 +1,10 @@
+import { API_URL, goiApi, layKhach } from '../../utils/api';
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Header from '../../components/Header';
 import Toast from '../../components/Toast';
-import { danhSachGoiCuoc } from '../../data/goiCuocData';
-import { taoMaYeuCau, daKetThuc } from '../../utils/yeuCau';
+
+const TEN_THANH_TOAN = { VNPT_MONEY: 'Ví VNPT Money', CHUYEN_KHOAN: 'Chuyển khoản', KHI_LAP_DAT: 'Trả khi lắp đặt' };
 
 export default function DangKyPage() {
   const navigate = useNavigate();
@@ -16,34 +17,52 @@ export default function DangKyPage() {
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
   const [daGui, setDaGui] = useState(false);
-  const dangGuiRef = useRef(false); // chặn bấm nhiều lần
-  const [customerInfo, setCustomerInfo] = useState(null);
+  const dangGuiRef = useRef(false);
+  const [customerInfo] = useState(layKhach);
   
-  // State cho thanh toán
   const [phuongThucThanhToan, setPhuongThucThanhToan] = useState('VNPT_MONEY');
+  const [diaChi, setDiaChi] = useState('');
+  const [cccd, setCccd] = useState('');
+  const [cccdDaKhai, setCccdDaKhai] = useState(false);
 
   useEffect(() => {
-    const info = JSON.parse(localStorage.getItem('customerInfo'));
-    if (!info) {
+    // Chỉ khách hàng đã đăng nhập mới đăng ký được; địa chỉ/CCCD điền sẵn từ hồ sơ trong CSDL
+    if (!customerInfo) {
       navigate('/khach-hang/dang-nhap');
       return;
     }
-    setCustomerInfo(info);
+    goiApi('/me/profile')
+      .then((hs) => { setDiaChi(hs.diaChi || ''); setCccd(hs.cccd || ''); setCccdDaKhai(!!hs.cccd); })
+      .catch(() => { /* chưa có hồ sơ thì khách tự nhập */ });
 
-    // Nạp giống trang Gói cước: chưa có trong localStorage thì dùng dữ liệu mặc định
-    const dataLocal = JSON.parse(localStorage.getItem('danhSachGoiCuoc'));
-    const ds = dataLocal && dataLocal.length > 0 ? dataLocal : danhSachGoiCuoc;
-    setDsGoiCuoc(ds);
+    // Gọi API lấy danh sách gói cước từ Database
+    const fetchPackages = async () => {
+      try {
+        const response = await fetch(`${API_URL}/packages`);
+        if (response.ok) {
+          const data = await response.json();
+          const mappedData = data.map(item => ({
+            id: item.id,
+            tenGoi: item.name,
+            gia: Number(item.price),
+            data: item.data_limit,
+          }));
+          setDsGoiCuoc(mappedData);
+          
+          if (goiId) {
+            setGoiChon(mappedData.some((g) => g.id.toString() === goiId) ? goiId : '');
+          } else {
+            setGoiChon(mappedData[0]?.id.toString() ?? '');
+          }
+        }
+      } catch {
+        setToast({ message: 'Lỗi tải danh sách gói cước!', type: 'error' });
+      }
+    };
+    fetchPackages();
+  }, [goiId, navigate, customerInfo]);
 
-    // Mã gói trên URL không hợp lệ thì bắt khách chọn lại
-    if (goiId) {
-      setGoiChon(ds.some((g) => g.id.toString() === goiId) ? goiId : '');
-    } else {
-      setGoiChon(ds[0]?.id ?? '');
-    }
-  }, [goiId, navigate]);
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (dangGuiRef.current) return;
 
@@ -53,62 +72,58 @@ export default function DangKyPage() {
       return;
     }
 
-    const dangXuLy = (JSON.parse(localStorage.getItem('danhSachYeuCau')) || []).find(
-      (y) => (!y.loaiYeuCau || y.loaiYeuCau === 'DANG_KY') && y.sdt === customerInfo.sdt && y.tenGoi === goiDuocChon.tenGoi && !daKetThuc(y.trangThai)
-    );
-    if (dangXuLy) {
-      setToast({ message: `Bạn đã có yêu cầu ${dangXuLy.maYeuCau} cho gói này đang được xử lý.`, type: 'error' });
+    if (!diaChi.trim()) {
+      setToast({ message: 'Vui lòng nhập địa chỉ lắp đặt!', type: 'error' });
+      return;
+    }
+    if (cccd && !/^\d{12}$/.test(cccd)) {
+      setToast({ message: 'Số CCCD phải gồm đúng 12 chữ số!', type: 'error' });
       return;
     }
 
     dangGuiRef.current = true;
     setLoading(true);
 
-    setTimeout(() => {
-      const danhSachCu = JSON.parse(localStorage.getItem('danhSachYeuCau')) || [];
-      const maYeuCau = taoMaYeuCau(danhSachCu);
-      
-      // Xác định trạng thái thanh toán dựa trên phương thức
-      let trangThaiThanhToan = 'CHUA_THANH_TOAN';
-      if (phuongThucThanhToan === 'VNPT_MONEY') {
-        trangThaiThanhToan = 'DA_THANH_TOAN'; // Giả lập thanh toán online thành công
-      } else if (phuongThucThanhToan === 'KHI_LAP_DAT') {
-        trangThaiThanhToan = 'THANH_TOAN_KHI_LAP_DAT';
+    try {
+      const token = localStorage.getItem('token');
+      // Thanh toán chỉ là MÔ PHỎNG: lưu phương thức khách chọn, không phát sinh giao dịch
+      const noteText = `Phương thức thanh toán (mô phỏng): ${TEN_THANH_TOAN[phuongThucThanhToan]}.`;
+
+      // Gửi yêu cầu xuống Backend
+      const response = await fetch(`${API_URL}/requests`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` // Thêm Token để Backend xác thực
+        },
+        body: JSON.stringify({
+          // Bỏ customer_id vì Backend tự lấy từ Token
+          package_id: goiDuocChon.id,
+          note: noteText,
+          loai_yeu_cau: 'DANG_KY',
+          dia_chi: diaChi.trim(),
+          cccd: cccd || undefined,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setDaGui(true);
+        setToast({ message: `Đăng ký thành công! Yêu cầu của bạn đã được gửi đến VNPT.`, type: 'success' });
+        setTimeout(() => {
+          navigate('/lich-su-don-hang');
+        }, 2000);
+      } else {
+        setToast({ message: data.message || data.error || 'Lỗi gửi yêu cầu, vui lòng thử lại!', type: 'error' });
+        dangGuiRef.current = false; // Cho phép bấm lại
+        setLoading(false);
       }
-
-      const yeuCauMoi = {
-        id: Date.now(),
-        maYeuCau: maYeuCau,
-        hoTen: customerInfo.hoTen,
-        sdt: customerInfo.sdt,
-        cccd: customerInfo.cccd,
-        diaChi: customerInfo.diaChi,
-        tenGoi: goiDuocChon.tenGoi,
-        giaTien: goiDuocChon.gia,
-        trangThai: 'CHO_XU_LY',
-        trangThaiThanhToan: trangThaiThanhToan,
-        phuongThucThanhToan: phuongThucThanhToan,
-        ngayTao: new Date().toLocaleDateString('vi-VN'),
-        ghiChuNhanVien: '',
-        lichSu: [{
-          thoiGian: new Date().toLocaleString('vi-VN'),
-          hanhDong: 'TIẾP NHẬN',
-          ghiChu: 'Khách hàng gửi yêu cầu đăng ký',
-          nhanVien: 'Hệ thống'
-        }]
-      };
-
-      localStorage.setItem('danhSachYeuCau', JSON.stringify([...danhSachCu, yeuCauMoi]));
-
+    } catch {
+      setToast({ message: 'Lỗi kết nối máy chủ!', type: 'error' });
+      dangGuiRef.current = false;
       setLoading(false);
-      setDaGui(true); // giữ nút bị khóa đến khi chuyển trang
-      setToast({ message: `Đăng ký thành công! Mã yêu cầu: ${maYeuCau}`, type: 'success' });
-      
-      setTimeout(() => {
-        navigate('/lich-su-don-hang');
-      }, 2000);
-
-    }, 1500);
+    }
   };
 
   if (!customerInfo) return null;
@@ -132,10 +147,21 @@ export default function DangKyPage() {
             <div className="bg-blue-50/50 p-5 rounded-2xl border border-blue-100">
               <h3 className="font-bold text-vnpt-blue mb-3 border-b border-blue-200 pb-2">Thông tin khách hàng</h3>
               <div className="grid grid-cols-2 gap-4 text-sm">
-                <div><span className="text-gray-500">Họ tên:</span> <br/><strong className="text-base">{customerInfo.hoTen}</strong></div>
-                <div><span className="text-gray-500">SĐT:</span> <br/><strong className="text-base text-vnpt-blue">{customerInfo.sdt}</strong></div>
-                <div><span className="text-gray-500">CCCD:</span> <br/><strong className="text-base">{customerInfo.cccd}</strong></div>
-                <div><span className="text-gray-500">Địa chỉ:</span> <br/><strong className="text-base">{customerInfo.diaChi}</strong></div>
+                <div><span className="text-gray-500">Họ tên:</span> <br/><strong className="text-base">{customerInfo.name}</strong></div>
+                <div><span className="text-gray-500">SĐT:</span> <br/><strong className="text-base text-vnpt-blue">{customerInfo.username || customerInfo.phone || 'Đang cập nhật'}</strong></div>
+              </div>
+              <div className="grid md:grid-cols-2 gap-4 mt-4 text-sm">
+                <label className="block">
+                  <span className="block text-gray-600 font-bold mb-1">Địa chỉ lắp đặt *</span>
+                  <input required value={diaChi} onChange={(e) => setDiaChi(e.target.value)} maxLength={255}
+                    placeholder="Số nhà, đường, phường, quận" className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-vnpt-blue" />
+                </label>
+                <label className="block">
+                  <span className="block text-gray-600 font-bold mb-1">Số CCCD (12 số)</span>
+                  <input value={cccd} readOnly={cccdDaKhai} inputMode="numeric" maxLength={12}
+                    onChange={(e) => setCccd(e.target.value.replace(/\D/g, ''))}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white read-only:bg-gray-100 outline-none focus:ring-2 focus:ring-vnpt-blue" />
+                </label>
               </div>
             </div>
 
@@ -151,7 +177,7 @@ export default function DangKyPage() {
               </select>
             </div>
 
-            {/* PHẦN THANH TOÁN MỚI */}
+            {/* PHẦN THANH TOÁN */}
             <div className="border-t pt-6">
               <h3 className="font-bold text-gray-800 mb-4 text-lg">Phương thức thanh toán</h3>
               <p className="text-sm text-orange-600 bg-orange-50 p-3 rounded-xl mb-3">
@@ -159,7 +185,6 @@ export default function DangKyPage() {
               </p>
               
               <div className="space-y-3">
-                {/* Option 1: VNPT Money */}
                 <label className={`flex items-center p-4 border rounded-xl cursor-pointer transition-all ${phuongThucThanhToan === 'VNPT_MONEY' ? 'border-vnpt-blue bg-blue-50/30 ring-1 ring-vnpt-blue' : 'border-gray-200 hover:bg-gray-50'}`}>
                   <input type="radio" name="payment" value="VNPT_MONEY" checked={phuongThucThanhToan === 'VNPT_MONEY'} onChange={e => setPhuongThucThanhToan(e.target.value)} className="w-5 h-5 text-vnpt-blue focus:ring-vnpt-blue mr-4" />
                   <div className="flex-1">
@@ -169,7 +194,6 @@ export default function DangKyPage() {
                   <span className="text-3xl">📱</span>
                 </label>
 
-                {/* Option 2: Chuyển khoản */}
                 <label className={`flex items-center p-4 border rounded-xl cursor-pointer transition-all ${phuongThucThanhToan === 'CHUYEN_KHOAN' ? 'border-vnpt-blue bg-blue-50/30 ring-1 ring-vnpt-blue' : 'border-gray-200 hover:bg-gray-50'}`}>
                   <input type="radio" name="payment" value="CHUYEN_KHOAN" checked={phuongThucThanhToan === 'CHUYEN_KHOAN'} onChange={e => setPhuongThucThanhToan(e.target.value)} className="w-5 h-5 text-vnpt-blue focus:ring-vnpt-blue mr-4" />
                   <div className="flex-1">
@@ -179,7 +203,6 @@ export default function DangKyPage() {
                   <span className="text-3xl">🏦</span>
                 </label>
 
-                {/* Option 3: Thanh toán khi lắp đặt */}
                 <label className={`flex items-center p-4 border rounded-xl cursor-pointer transition-all ${phuongThucThanhToan === 'KHI_LAP_DAT' ? 'border-vnpt-blue bg-blue-50/30 ring-1 ring-vnpt-blue' : 'border-gray-200 hover:bg-gray-50'}`}>
                   <input type="radio" name="payment" value="KHI_LAP_DAT" checked={phuongThucThanhToan === 'KHI_LAP_DAT'} onChange={e => setPhuongThucThanhToan(e.target.value)} className="w-5 h-5 text-vnpt-blue focus:ring-vnpt-blue mr-4" />
                   <div className="flex-1">
@@ -193,14 +216,14 @@ export default function DangKyPage() {
 
             {/* Tổng tiền */}
             <div className="bg-gray-50 p-4 rounded-xl flex justify-between items-center border border-gray-200">
-              <span className="font-bold text-gray-600 text-lg">Tổng thanh toán:</span>
+              <span className="font-bold text-gray-600 text-lg">Cước hằng tháng:</span>
               <span className="font-extrabold text-vnpt-orange text-2xl">
                 {goiHienTai ? goiHienTai.gia.toLocaleString('vi-VN') : 0}đ
               </span>
             </div>
 
             <button disabled={loading || daGui || !goiHienTai} type="submit" className="w-full py-4 mt-6 bg-gradient-to-r from-vnpt-blue to-vnpt-cyan text-white rounded-xl font-bold text-lg hover:shadow-glow-blue transition-all disabled:opacity-50">
-              {daGui ? 'Đã gửi yêu cầu' : loading ? 'Đang xử lý...' : (phuongThucThanhToan === 'VNPT_MONEY' ? 'Thanh Toán & Hoàn Tất' : 'Hoàn Tất Đăng Ký')}
+              {daGui ? 'Đã gửi yêu cầu' : loading ? 'Đang xử lý...' : 'Gửi Yêu Cầu Đăng Ký'}
             </button>
           </form>
         </div>

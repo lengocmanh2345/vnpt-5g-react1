@@ -1,4 +1,4 @@
-﻿# Logs
+# Logs
 logs
 *.log
 npm-debug.log*
@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 
 .env
+.env.*
+!.env.example
+vnpt-5g-backend/.env
+vnpt-5g-backend/database/backups/

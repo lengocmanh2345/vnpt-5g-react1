@@ -1,40 +1,19 @@
-// Cảnh báo đơn lâu không được xử lý
-import { daKetThuc } from './yeuCau';
+// Cảnh báo đơn tồn đọng hoặc quá lịch hẹn
+const KET_THUC = ['HOAN_TAT', 'TU_CHOI', 'DA_HUY'];
 
-// Số ngày không có tiến triển thì bị cảnh báo (đổi thành 0 để thử)
-export const SO_NGAY_CANH_BAO = 3;
+export const layCanhBao = (yc) => {
+  if (!yc || KET_THUC.includes(yc.trangThai)) return null;
 
-const MOT_NGAY = 24 * 60 * 60 * 1000;
-
-// Đọc ngày dạng dd/mm/yyyy trong dữ liệu cũ
-const docNgay = (chuoi) => {
-  const m = String(chuoi || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  return m ? new Date(+m[3], m[2] - 1, +m[1]).getTime() : 0;
-};
-
-// Lần gần nhất đơn có tiến triển. Việc phân công không tính là đã xử lý
-const mocGanNhat = (yc) => {
-  const taoLuc = Number(yc.id) > 1e12 ? Number(yc.id) : docNgay(yc.ngayTao);
-  const cacMoc = (yc.lichSu || [])
-    .filter((ls) => ls.hanhDong !== 'PHÂN CÔNG')
-    // Dòng "Tiếp nhận" là lúc tạo đơn, đã tính ở taoLuc
-    .filter((ls) => ls.hanhDong !== 'TIẾP NHẬN')
-    .map((ls) => ls.thoiDiem || docNgay(ls.thoiGian));
-  return Math.max(taoLuc, ...cacMoc);
-};
-
-// Trả về nội dung cảnh báo, hoặc null nếu đơn bình thường
-export const layCanhBao = (yc, bayGio = Date.now()) => {
-  if (daKetThuc(yc.trangThai)) return null;
-
-  // Đơn đã hẹn lịch thì xét theo giờ hẹn
-  if (yc.trangThai === 'DA_DUYET' && yc.lichHen) {
-    return new Date(yc.lichHen.thoiGian).getTime() < bayGio ? 'Quá lịch lắp đặt' : null;
+  // Có lịch hẹn nhưng đã qua giờ mà đơn vẫn chưa xong
+  if (yc.lichHen?.thoiGian && ['DA_LIEN_HE', 'DA_DUYET'].includes(yc.trangThai)) {
+    if (new Date(yc.lichHen.thoiGian) < new Date()) return 'Quá lịch hẹn';
   }
 
-  const moc = mocGanNhat(yc);
-  if (!moc) return null;
-  const soNgay = Math.max(0, Math.floor((bayGio - moc) / MOT_NGAY));
-  if (soNgay < SO_NGAY_CANH_BAO) return null;
-  return yc.trangThai === 'CAN_BO_SUNG' ? `Chờ khách bổ sung ${soNgay} ngày` : `Tồn ${soNgay} ngày`;
+  // Quá 3 ngày vẫn chưa được xử lý
+  const goc = yc.taoLuc ? new Date(yc.taoLuc) : null;
+  if (goc && !isNaN(goc.getTime()) && yc.trangThai === 'CHO_XU_LY') {
+    const soNgay = Math.floor((Date.now() - goc.getTime()) / (1000 * 60 * 60 * 24));
+    if (soNgay > 3) return `Tồn đọng ${soNgay} ngày`;
+  }
+  return null;
 };

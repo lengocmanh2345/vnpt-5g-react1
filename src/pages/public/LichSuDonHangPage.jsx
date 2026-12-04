@@ -1,140 +1,75 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Header from '../../components/Header';
-import TheLichHen from '../../components/TheLichHen';
+import Toast from '../../components/Toast';
 import BoSungHoSo from '../../components/BoSungHoSo';
+import TheLichHen from '../../components/TheLichHen';
 import { NhanLoai, NoiDungYeuCau } from '../../components/ThongTinLoai';
-import Toast from '../../components/Toast'; 
 import { IconDangXuat } from '../../components/BieuTuong';
-import { getTrangThaiInfo, tenHanhDong, docYeuCau, theoDoiYeuCau, huyYeuCau } from '../../utils/yeuCau';
+import { layKhach, xoaPhien } from '../../utils/api';
+import {
+  getTrangThaiInfo, layThanhToan, docYeuCau, theoDoiYeuCau, daTaiYeuCau, huyYeuCau, tenHanhDong, dinhDangLich, daKetThuc,
+} from '../../utils/yeuCau';
 
+// Lịch sử yêu cầu của khách – dữ liệu từ API /requests/mine, tự làm mới khi nhân viên xử lý
 export default function LichSuDonHangPage() {
-  const [donHang, setDonHang] = useState([]);
-  const [customerName, setCustomerName] = useState('Khách hàng'); 
-  const [toast, setToast] = useState(null);
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [reviewTarget, setReviewTarget] = useState(null);
-  const [rating, setRating] = useState(5); 
-  const [comment, setComment] = useState('');
-
   const navigate = useNavigate();
-  const customerPhone = localStorage.getItem('customerPhone');
+  const khach = layKhach();
+  const [donHang, setDonHang] = useState(docYeuCau);
+  const [daTai, setDaTai] = useState(daTaiYeuCau());
+  const [moLichSu, setMoLichSu] = useState(null);
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    if (!customerPhone) {
-      navigate('/khach-hang/dang-nhap');
-      return;
-    }
-
-    // Tự cập nhật khi nhân viên đổi trạng thái đơn
-    const layDonCuaToi = () => docYeuCau().filter(yc => yc.sdt === customerPhone).reverse();
-    const myOrders = layDonCuaToi();
-    setDonHang(myOrders);
-
-    const info = JSON.parse(localStorage.getItem('customerInfo'));
-    if (info && info.hoTen) {
-      setCustomerName(info.hoTen);
-    } else if (myOrders.length > 0) {
-      setCustomerName(myOrders[0].hoTen);
-    }
-
-    return theoDoiYeuCau(() => setDonHang(layDonCuaToi()));
-  }, [navigate, customerPhone]);
-
-  const getThanhToanInfo = (tt) => {
-    switch (tt) {
-      case 'DA_THANH_TOAN': return { text: 'Đã thanh toán', color: 'text-green-600 bg-green-50' };
-      case 'THANH_TOAN_KHI_LAP_DAT': return { text: 'Trả khi lắp đặt', color: 'text-orange-600 bg-orange-50' };
-      case 'CHUA_THANH_TOAN': return { text: 'Chưa thanh toán', color: 'text-red-600 bg-red-50' };
-      default: return { text: 'Chưa xác định', color: 'text-gray-600 bg-gray-50' };
-    }
-  };
+    if (!khach) { navigate('/khach-hang/dang-nhap'); return undefined; }
+    const dongBo = () => { setDonHang(docYeuCau()); setDaTai(daTaiYeuCau()); };
+    dongBo();
+    return theoDoiYeuCau(dongBo);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigate]);
 
   const handleDangXuat = () => {
-    localStorage.removeItem('customerToken');
-    localStorage.removeItem('customerPhone');
-    localStorage.removeItem('customerInfo'); 
+    xoaPhien();
     navigate('/');
   };
 
-  const handleHuyDon = (yc) => {
-    if (!window.confirm(`Bạn chắc chắn muốn hủy yêu cầu ${yc.maYeuCau}?`)) return;
-    const loi = huyYeuCau(yc.id, customerPhone);
-    setDonHang(docYeuCau().filter(y => y.sdt === customerPhone).reverse());
-    setToast(loi ? { message: loi, type: 'error' } : { message: 'Đã hủy yêu cầu!', type: 'success' });
+  const huy = async (yc) => {
+    if (!window.confirm(`Hủy yêu cầu ${yc.maYeuCau}?`)) return;
+    const loi = await huyYeuCau(yc.id);
+    setToast(loi ? { message: loi, type: 'error' } : { message: `Đã hủy ${yc.maYeuCau}.`, type: 'success' });
   };
 
-  const openReviewModal = (yc) => {
-    setReviewTarget(yc);
-    setRating(5);
-    setComment('');
-    setShowReviewModal(true);
-  };
-
-  const submitReview = (e) => {
-    e.preventDefault();
-    let data = JSON.parse(localStorage.getItem('danhSachYeuCau')) || [];
-    const index = data.findIndex(yc => yc.id === reviewTarget.id);
-    
-    if (index !== -1) {
-      data[index].danhGia = {
-        soSao: rating,
-        binhLuan: comment,
-        ngayDanhGia: new Date().toLocaleString('vi-VN')
-      };
-      
-      localStorage.setItem('danhSachYeuCau', JSON.stringify(data));
-      
-      const updatedOrders = [...donHang];
-      const orderIndex = updatedOrders.findIndex(o => o.id === reviewTarget.id);
-      if (orderIndex !== -1) {
-        updatedOrders[orderIndex].danhGia = data[index].danhGia;
-        setDonHang(updatedOrders);
-      }
-      
-      setShowReviewModal(false);
-      setToast({ message: 'Cảm ơn bạn đã đánh giá dịch vụ!', type: 'success' });
-    }
-  };
+  if (!khach) return null;
+  if (!daTai) return <div className="text-center py-20">Đang tải lịch sử yêu cầu...</div>;
 
   return (
     <div className="min-h-screen bg-gray-50 relative">
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-      
       <Header />
-      
+
       <div className="container mx-auto px-6 py-12 max-w-4xl">
         <div className="flex flex-col md:flex-row justify-between items-center mb-8 bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
           <div className="flex items-center gap-4 mb-4 md:mb-0">
-            <div className="w-16 h-16 rounded-full bg-blue-50 text-vnpt-blue flex items-center justify-center text-3xl shadow-sm border border-blue-100">
-              👤
-            </div>
+            <div className="w-16 h-16 rounded-full bg-blue-50 text-vnpt-blue flex items-center justify-center text-3xl shadow-sm border border-blue-100">👤</div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-800">Xin chào, {customerName}!</h1>
-              <p className="text-gray-500">Số điện thoại: <strong className="text-vnpt-blue">{customerPhone}</strong></p>
+              <h1 className="text-2xl font-bold text-gray-800">Xin chào, {khach.name}!</h1>
+              <p className="text-gray-500">SĐT: <strong className="text-vnpt-blue">{khach.username}</strong></p>
             </div>
           </div>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link to="/goi-cuoc" className="bg-vnpt-blue text-white px-6 py-2 rounded-xl font-bold hover:bg-vnpt-darkBlue transition-colors">
-              + Đăng ký gói mới
-            </Link>
-            <Link to="/dich-vu-cua-toi" className="border border-vnpt-blue text-vnpt-blue px-5 py-2 rounded-xl font-bold hover:bg-blue-50">
-              📶 Dịch vụ của tôi
-            </Link>
-            <Link to="/thong-tin-ca-nhan" className="border border-vnpt-blue text-vnpt-blue px-5 py-2 rounded-xl font-bold hover:bg-blue-50">
-              ✏️ Thông tin cá nhân
-            </Link>
+            <Link to="/goi-cuoc" className="bg-vnpt-blue text-white px-6 py-2 rounded-xl font-bold hover:bg-vnpt-darkBlue transition-colors">+ Đăng ký gói mới</Link>
+            <Link to="/thong-tin-ca-nhan" className="px-4 py-2 rounded-xl border border-blue-200 text-vnpt-blue font-semibold hover:bg-blue-50">Thông tin cá nhân</Link>
             <button onClick={handleDangXuat} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-slate-600 font-semibold hover:bg-slate-100 transition-colors">
               <IconDangXuat /> Đăng xuất
             </button>
           </div>
         </div>
 
-        <h2 className="text-xl font-bold text-gray-800 mb-6">Lịch sử Yêu cầu / Đơn hàng của bạn</h2>
-        
+        <h2 className="text-xl font-bold text-gray-800 mb-6">Yêu cầu bạn đã gửi ({donHang.length})</h2>
+
         {donHang.length === 0 ? (
           <div className="text-center bg-white p-12 rounded-3xl shadow-sm border border-gray-100">
-            <p className="text-gray-500 text-lg mb-6">Bạn chưa có đơn hàng nào được ghi nhận.</p>
+            <p className="text-gray-500 text-lg mb-6">Bạn chưa gửi yêu cầu nào.</p>
             <Link to="/goi-cuoc" className="bg-vnpt-orange text-white px-8 py-3 rounded-xl font-bold hover:bg-orange-600 shadow-glow-orange transition-all">
               Khám phá các gói cước ngay
             </Link>
@@ -143,148 +78,64 @@ export default function LichSuDonHangPage() {
           <div className="space-y-4">
             {donHang.map((yc) => {
               const info = getTrangThaiInfo(yc.trangThai, yc.loaiYeuCau);
-              const thanhToanInfo = getThanhToanInfo(yc.trangThaiThanhToan);
-              
+              const thanhToan = layThanhToan(yc);
               return (
-                <div key={yc.id} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
-                    <div>
-                      <div className="flex items-center gap-3 mb-2">
-                        <p className="text-sm text-gray-500">Mã đơn: <strong className="text-gray-800">{yc.maYeuCau}</strong></p>
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${info.color}`}>
-                          {info.text}
-                        </span>
-                      </div>
-                      <div className="mb-1"><NhanLoai yc={yc} /></div>
-                      <p className="font-bold text-xl text-vnpt-blue">{yc.tenGoi}</p>
-                      <div className="flex items-center gap-4 mt-1">
-                        <p className="text-sm text-gray-500">Ngày gửi: {yc.ngayTao}</p>
-                        {/* Hiển thị trạng thái thanh toán */}
-                        {(!yc.loaiYeuCau || yc.loaiYeuCau === 'DANG_KY') && (
-                          <span className={`px-2 py-0.5 rounded text-xs font-bold ${thanhToanInfo.color}`}>
-                            {thanhToanInfo.text}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div className="mt-4 md:mt-0 text-right">
-                      {yc.ghiChuNhanVien && yc.trangThai !== 'CAN_BO_SUNG' && (
-                        <div className="bg-gray-50 p-3 rounded-lg max-w-sm mb-3 text-left">
-                          <p className="text-xs text-gray-500 mb-1 font-bold">Ghi chú từ VNPT:</p>
-                          <p className="text-sm text-gray-800 italic">"{yc.ghiChuNhanVien}"</p>
-                        </div>
-                      )}
-
-                      {['CHO_XU_LY', 'CAN_BO_SUNG'].includes(yc.trangThai) && (
-                        <button onClick={() => handleHuyDon(yc)} className="bg-red-50 text-red-600 font-bold px-5 py-2 rounded-xl hover:bg-red-100">
-                          Hủy yêu cầu
-                        </button>
-                      )}
-
-                      {(yc.trangThai === 'HOAN_TAT' || yc.danhGia) && (
-                        <>
-                          {yc.danhGia ? (
-                            <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-xl text-left inline-block">
-                              <p className="text-xs font-bold text-yellow-800 mb-1">Đánh giá của bạn:</p>
-                              <div className="text-yellow-500 text-lg">
-                                {'★'.repeat(yc.danhGia.soSao)}{'☆'.repeat(5 - yc.danhGia.soSao)}
-                              </div>
-                              <p className="text-xs text-gray-600 italic mt-1">"{yc.danhGia.binhLuan}"</p>
-                            </div>
-                          ) : (
-                            <button 
-                              onClick={() => openReviewModal(yc)}
-                              className="bg-yellow-400 text-vnpt-blue font-bold px-6 py-2 rounded-xl hover:bg-yellow-300 transition-colors shadow-sm"
-                            >
-                              ⭐ Đánh giá dịch vụ
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
+                <article key={yc.id} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-sm text-gray-500">Mã: <strong className="text-gray-800">{yc.maYeuCau}</strong></p>
+                    <NhanLoai yc={yc} />
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${info.color}`}>{info.text}</span>
                   </div>
+                  <p className="font-bold text-xl text-vnpt-blue">{yc.tenGoi}
+                    <span className="text-sm text-gray-500 font-normal"> · {Number(yc.giaTien).toLocaleString('vi-VN')}đ/tháng</span>
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    Ngày gửi: {yc.ngayTao}
+                    {yc.diaChi && <> · Địa chỉ: {yc.diaChi}</>}
+                    {thanhToan && <> · Thanh toán (mô phỏng): {thanhToan}</>}
+                  </p>
+                  {yc.phanCong && <p className="text-sm text-gray-600">Nhân viên phụ trách: <strong>{yc.phanCong.hoTen}</strong></p>}
 
-                  {yc.noiDungKhach || yc.goiCu ? <div className="mt-4"><NoiDungYeuCau yc={yc} /></div> : null}
+                  <NoiDungYeuCau yc={yc} />
+                  <TheLichHen lichHen={yc.lichHen} loai={yc.loaiYeuCau} />
+
+                  {yc.ghiChu && (
+                    <p className={`text-sm rounded-xl p-3 ${yc.trangThai === 'TU_CHOI' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-gray-700'}`}>
+                      <strong>Phản hồi từ VNPT:</strong> {yc.ghiChu}
+                    </p>
+                  )}
 
                   {yc.trangThai === 'CAN_BO_SUNG' && (
-                    <BoSungHoSo yc={yc} sdt={customerPhone} onXong={(loi) => {
-                      setDonHang(docYeuCau().filter(y => y.sdt === customerPhone).reverse());
-                      setToast(loi ? { message: loi, type: 'error' } : { message: 'Đã gửi thông tin bổ sung!', type: 'success' });
-                    }} />
+                    <BoSungHoSo yc={yc} onXong={(loi) => setToast(loi ? { message: loi, type: 'error' } : { message: 'Đã gửi bổ sung cho VNPT.', type: 'success' })} />
                   )}
 
-                  {yc.lichHen && <div className="mt-4"><TheLichHen lichHen={yc.lichHen} loai={yc.loaiYeuCau} /></div>}
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <button type="button" onClick={() => setMoLichSu(moLichSu === yc.id ? null : yc.id)} className="text-sm font-bold text-vnpt-blue hover:underline">
+                      {moLichSu === yc.id ? 'Ẩn tiến trình' : 'Xem tiến trình xử lý'}
+                    </button>
+                    {yc.trangThai === 'CHO_XU_LY' && (
+                      <button type="button" onClick={() => huy(yc)} className="text-sm font-bold text-red-600 hover:underline">Hủy yêu cầu</button>
+                    )}
+                  </div>
 
-                  {yc.lichSu?.length > 0 && (
-                    <details className="mt-4 border-t pt-3">
-                      <summary className="cursor-pointer text-sm font-bold text-vnpt-blue">Xem tiến trình xử lý</summary>
-                      <ol className="mt-3 space-y-2 border-l-2 border-blue-100 pl-4">
-                        {yc.lichSu.map((ls, idx) => (
-                          <li key={idx} className="text-sm">
-                            <span className="font-bold text-gray-800">{tenHanhDong(ls.hanhDong, yc.loaiYeuCau)}</span>
-                            <span className="text-gray-400"> • {ls.thoiGian}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    </details>
+                  {moLichSu === yc.id && (
+                    <ol className="border-l-2 border-blue-100 pl-4 space-y-2">
+                      {yc.lichSu.map((ls, i) => (
+                        <li key={i} className="text-sm">
+                          <strong>{tenHanhDong(ls.hanhDong)}</strong>
+                          <span className="block text-xs text-gray-400">{dinhDangLich(ls.thoiGian)}</span>
+                          {ls.noiDung && ls.hanhDong !== 'PHAN_CONG' && <span className="text-gray-600">{ls.noiDung}</span>}
+                        </li>
+                      ))}
+                      {!daKetThuc(yc.trangThai) && <li className="text-sm text-gray-400">… đang chờ bước tiếp theo</li>}
+                    </ol>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
         )}
       </div>
-
-      {/* MODAL ĐÁNH GIÁ */}
-      {showReviewModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl">
-            <h2 className="text-2xl font-bold text-gray-800 mb-2 text-center">Đánh giá dịch vụ</h2>
-            <p className="text-center text-gray-500 mb-6 text-sm">Gói cước: {reviewTarget?.tenGoi}</p>
-            
-            <form onSubmit={submitReview}>
-              <div className="flex justify-center gap-2 mb-6">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    className={`text-4xl transition-transform hover:scale-110 ${star <= rating ? 'text-yellow-400' : 'text-gray-300'}`}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
-
-              <label className="block text-sm font-bold text-gray-700 mb-2">Cảm nhận của bạn</label>
-              <textarea 
-                className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-vnpt-blue outline-none mb-6 text-sm"
-                rows="3"
-                placeholder="Hãy chia sẻ trải nghiệm của bạn về dịch vụ..."
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-              ></textarea>
-              
-              <div className="flex gap-3">
-                <button 
-                  type="button"
-                  onClick={() => setShowReviewModal(false)}
-                  className="flex-1 py-3 bg-gray-100 text-gray-600 rounded-xl font-bold hover:bg-gray-200"
-                >
-                  Hủy
-                </button>
-                <button 
-                  type="submit"
-                  className="flex-1 py-3 bg-vnpt-blue text-white rounded-xl font-bold hover:bg-vnpt-darkBlue"
-                >
-                  Gửi Đánh Giá
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

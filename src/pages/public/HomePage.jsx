@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { danhSachGoiCuoc } from '../../data/goiCuocData';
+import { goiApi, layKhach } from '../../utils/api';
 import Header from '../../components/Header';
 import TuVanWidget from '../../components/TuVanWidget';
 import RequireLoginModal from '../../components/RequireLoginModal';
@@ -13,9 +13,11 @@ export default function HomePage() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const navigate = useNavigate();
 
+  // Gói nổi bật lấy từ CSDL qua API (trước đây đọc từ localStorage / dữ liệu cứng)
   useEffect(() => {
-    const dataLocal = JSON.parse(localStorage.getItem('danhSachGoiCuoc'));
-    setDsGoiCuoc(dataLocal && dataLocal.length > 0 ? dataLocal : danhSachGoiCuoc);
+    goiApi('/packages')
+      .then((ds) => setDsGoiCuoc(ds.map((g) => ({ id: g.id, tenGoi: g.name, gia: Number(g.price), tocDo: g.speed, data: g.data_limit }))))
+      .catch((e) => console.error('Không tải được gói cước:', e.message));
   }, []);
 
   const goiNoiBat = dsGoiCuoc.slice(0, 3);
@@ -27,8 +29,7 @@ export default function HomePage() {
 
   const handleDangKyClick = (e, goiId) => {
     e.preventDefault();
-    const customerPhone = localStorage.getItem('customerPhone');
-    if (!customerPhone) {
+    if (!layKhach()) {
       setShowLoginModal(true);
     } else {
       navigate(`/dang-ky?goi=${goiId}`);

@@ -1,111 +1,89 @@
-// PHÂN QUYỀN DEMO: tài khoản và token nằm ở frontend nên không bảo mật.
-// Khi có backend, server phải xác thực và kiểm tra quyền.
+import { API_URL } from './api';
 
-const TAI_KHOAN_ADMIN = { taiKhoan: 'admin', matKhau: '123456', hoTen: 'Quản trị viên' };
-
-// Nhân viên mặc định, chỉ dùng khi trình duyệt chưa có danh sách
-const NHAN_VIEN_MAC_DINH = [
-  { taiKhoan: 'nv01', matKhau: '123456', hoTen: 'Nguyễn Thị Lan' },
-  { taiKhoan: 'nv02', matKhau: '123456', hoTen: 'Trần Văn Minh' },
-];
-
-const KEY_NV = 'danhSachNhanVien';
-
+const layToken = () => localStorage.getItem('token');
 export const TRANG_DANG_NHAP = '/khach-hang/dang-nhap';
 
-const docNhanVien = () => {
+export const dangNhapNoiBo = async (tenDangNhap, matKhau) => {
   try {
-    const ds = JSON.parse(localStorage.getItem(KEY_NV));
-    if (Array.isArray(ds)) return ds;
-  } catch {
-    // dữ liệu hỏng thì dùng mặc định
-  }
-  return NHAN_VIEN_MAC_DINH.map((n) => ({ ...n }));
+    const res = await fetch(`${API_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: tenDangNhap.trim(), password: matKhau }),
+    });
+    const data = await res.json();
+    if (!res.ok) return null;
+    if (data.user.role !== 'admin' && data.user.role !== 'staff') return null;
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('user', JSON.stringify(data.user));
+    return data.user.role === 'admin' ? '/admin/dashboard' : '/tu-van';
+  } catch { return null; }
 };
 
-const ghiNhanVien = (ds) => localStorage.setItem(KEY_NV, JSON.stringify(ds));
-
-// Danh sách nhân viên để hiển thị và phân công (không kèm mật khẩu)
-export const layDanhSachNhanVien = () =>
-  docNhanVien().map(({ taiKhoan, hoTen, biKhoa }) => ({ taiKhoan, hoTen, biKhoa: !!biKhoa }));
-
-// Nhân viên đang đăng nhập; tài khoản bị khóa coi như đã đăng xuất
 export const layNhanVien = () => {
-  if (!localStorage.getItem('staffToken')) return undefined;
-  const taiKhoan = localStorage.getItem('staffUsername');
-  return layDanhSachNhanVien().find((n) => n.taiKhoan === taiKhoan && !n.biKhoa);
+  const raw = localStorage.getItem('user');
+  if (!raw || !layToken()) return undefined;
+  try {
+    const u = JSON.parse(raw);
+    return u.role === 'staff' && !u.biKhoa ? { taiKhoan: u.username, hoTen: u.name, biKhoa: false } : undefined;
+  } catch { return undefined; }
 };
 
 export const coQuyen = (vaiTro) => {
-  if (vaiTro === 'admin') return !!localStorage.getItem('adminToken');
-  if (vaiTro === 'staff') return !!layNhanVien();
-  return false;
+  const raw = localStorage.getItem('user');
+  if (!raw || !layToken()) return false;
+  try {
+    const u = JSON.parse(raw);
+    if (vaiTro === 'admin') return u.role === 'admin';
+    if (vaiTro === 'staff') return u.role === 'staff' && !u.biKhoa;
+    return false;
+  } catch { return false; }
 };
 
-// Trả về đường dẫn cần chuyển đến, hoặc null nếu không phải tài khoản nội bộ đúng
-export const dangNhapNoiBo = (tenDangNhap, matKhau) => {
-  const ten = tenDangNhap.trim().toLowerCase();
+export const dangXuatNhanVien = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); };
 
-  if (ten === TAI_KHOAN_ADMIN.taiKhoan) {
-    if (matKhau !== TAI_KHOAN_ADMIN.matKhau) return null;
-    localStorage.setItem('adminToken', 'fake-jwt-token-admin');
-    localStorage.setItem('adminName', TAI_KHOAN_ADMIN.hoTen);
-    return '/admin/dashboard';
-  }
-
-  const nv = docNhanVien().find((n) => n.taiKhoan === ten && n.matKhau === matKhau && !n.biKhoa);
-  if (!nv) return null;
-  localStorage.setItem('staffToken', 'fake-staff-token');
-  localStorage.setItem('staffUsername', nv.taiKhoan);
-  return '/tu-van';
+export const layDanhSachNhanVien = async () => {
+  const token = layToken();
+  if (!token) return [];
+  const res = await fetch(`${API_URL}/users?role=staff`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error('Không thể tải danh sách nhân viên');
+  return await res.json();
 };
 
-export const dangXuatNhanVien = () => {
-  localStorage.removeItem('staffToken');
-  localStorage.removeItem('staffUsername');
+export const themNhanVien = async ({ taiKhoan, hoTen, matKhau }) => {
+  try {
+    const token = layToken();
+    const res = await fetch(`${API_URL}/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ username: taiKhoan, fullName: hoTen, password: matKhau, role: 'staff' }),
+    });
+    const data = await res.json();
+    return res.ok ? null : data.message;
+  } catch (e) { return e.message; }
 };
 
-// ----- Admin quản lý nhân viên. Trả về chuỗi lỗi, hoặc null nếu thành công -----
-const kiemTraHoTen = (ds, hoTen, boQua) => {
-  if (!hoTen) return 'Vui lòng nhập họ tên.';
-  const trung = ds.some((n) => n.taiKhoan !== boQua && n.hoTen.toLowerCase() === hoTen.toLowerCase());
-  return trung ? 'Họ tên này đã có, hãy thêm ký hiệu để phân biệt.' : null;
+export const suaNhanVien = async (taiKhoan, { hoTen, matKhau }) => {
+  try {
+    const token = layToken();
+    const res = await fetch(`${API_URL}/users/${taiKhoan}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ fullName: hoTen, password: matKhau }),
+    });
+    const data = await res.json();
+    return res.ok ? null : data.message;
+  } catch (e) { return e.message; }
 };
 
-const kiemTraMatKhau = (matKhau) =>
-  matKhau.length < 6 ? 'Mật khẩu phải có ít nhất 6 ký tự.' : null;
-
-export const themNhanVien = ({ taiKhoan, hoTen, matKhau }) => {
-  const ds = docNhanVien();
-  const ten = taiKhoan.trim().toLowerCase();
-  if (!/^[a-z][a-z0-9_]{2,19}$/.test(ten)) {
-    return 'Tài khoản dài 3-20 ký tự, bắt đầu bằng chữ, chỉ gồm chữ không dấu, số và dấu _.';
-  }
-  if (ten === TAI_KHOAN_ADMIN.taiKhoan || ds.some((n) => n.taiKhoan === ten)) return 'Tài khoản đã tồn tại.';
-  const loi = kiemTraHoTen(ds, hoTen.trim()) || kiemTraMatKhau(matKhau);
-  if (loi) return loi;
-  ghiNhanVien([...ds, { taiKhoan: ten, hoTen: hoTen.trim(), matKhau }]);
-  return null;
-};
-
-// Mật khẩu để trống nghĩa là giữ mật khẩu cũ
-export const suaNhanVien = (taiKhoan, { hoTen, matKhau }) => {
-  const ds = docNhanVien();
-  const nv = ds.find((n) => n.taiKhoan === taiKhoan);
-  if (!nv) return 'Không tìm thấy nhân viên.';
-  const loi = kiemTraHoTen(ds, hoTen.trim(), taiKhoan) || (matKhau ? kiemTraMatKhau(matKhau) : null);
-  if (loi) return loi;
-  nv.hoTen = hoTen.trim();
-  if (matKhau) nv.matKhau = matKhau;
-  ghiNhanVien(ds);
-  return null;
-};
-
-export const datKhoaNhanVien = (taiKhoan, biKhoa) => {
-  const ds = docNhanVien();
-  const nv = ds.find((n) => n.taiKhoan === taiKhoan);
-  if (!nv) return 'Không tìm thấy nhân viên.';
-  nv.biKhoa = biKhoa;
-  ghiNhanVien(ds);
-  return null;
+export const datKhoaNhanVien = async (taiKhoan, biKhoa) => {
+  try {
+    const token = layToken();
+    const res = await fetch(`${API_URL}/users/${taiKhoan}/lock`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ biKhoa }),
+    });
+    const data = await res.json();
+    return res.ok ? null : data.message;
+  } catch (e) { return e.message; }
 };

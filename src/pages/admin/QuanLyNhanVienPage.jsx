@@ -1,49 +1,96 @@
+import { API_URL } from '../../utils/api';
 import { useEffect, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout';
 import Toast from '../../components/Toast';
 import { layDanhSachNhanVien, themNhanVien, suaNhanVien, datKhoaNhanVien } from '../../utils/auth';
-import { docYeuCau, theoDoiYeuCau, daKetThuc } from '../../utils/yeuCau';
 
 const FORM_TRONG = { taiKhoan: '', hoTen: '', matKhau: '' };
 const LOP_O = 'w-full px-4 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-vnpt-blue read-only:bg-gray-100';
 
-const layDuLieu = () => {
-  const yeuCau = docYeuCau();
-  return layDanhSachNhanVien().map((nv) => ({
-    ...nv,
-    dangXuLy: yeuCau.filter((y) => y.phanCong?.taiKhoan === nv.taiKhoan && !daKetThuc(y.trangThai)).length,
-  }));
+// Hàm lấy dữ liệu từ API
+const fetchData = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) return [];
+
+    // Gọi song song API lấy nhân viên và API lấy yêu cầu
+    const [resNV, resYC] = await Promise.all([
+      fetch(`${API_URL}/users?role=staff`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }),
+      fetch(`${API_URL}/requests`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+    ]);
+
+    if (!resNV.ok || !resYC.ok) throw new Error('Lỗi tải dữ liệu');
+
+    const dsNV = await resNV.json();
+    const dsYC = await resYC.json();
+
+    // Đếm số đơn đang xử lý cho từng nhân viên
+    return dsNV.map((nv) => {
+      const soDon = dsYC.filter(y => 
+        y.staff_username === nv.taiKhoan && 
+        !['completed', 'cancelled'].includes(y.status)
+      ).length;
+
+      return {
+        ...nv,
+        dangXuLy: soDon
+      };
+    });
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
 };
 
 export default function QuanLyNhanVienPage() {
-  const [danhSach, setDanhSach] = useState(layDuLieu);
-  const [form, setForm] = useState(null); // null = đóng cửa sổ
+  const [danhSach, setDanhSach] = useState([]);
+  const [form, setForm] = useState(null); 
   const [dangSua, setDangSua] = useState(false);
   const [toast, setToast] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => theoDoiYeuCau(() => setDanhSach(layDuLieu())), []);
+  // Hàm load lại dữ liệu
+  const loadData = async () => {
+    const data = await fetchData();
+    setDanhSach(data);
+    setLoading(false);
+  };
 
-  const ketQua = (loi, thanhCong) => {
-    setDanhSach(layDuLieu());
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const ketQua = async (loi, thanhCong) => {
+    await loadData(); // Load lại danh sách sau khi thêm/sửa/khóa
     setToast(loi ? { message: loi, type: 'error' } : { message: thanhCong, type: 'success' });
   };
 
   const moThem = () => { setDangSua(false); setForm(FORM_TRONG); };
   const moSua = (nv) => { setDangSua(true); setForm({ taiKhoan: nv.taiKhoan, hoTen: nv.hoTen, matKhau: '' }); };
 
-  const luu = (e) => {
+  const luu = async (e) => {
     e.preventDefault();
-    const loi = dangSua ? suaNhanVien(form.taiKhoan, form) : themNhanVien(form);
+    // Gọi API thêm/sửa (các hàm này đã được viết async trong auth.js)
+    const loi = dangSua 
+      ? await suaNhanVien(form.taiKhoan, form) 
+      : await themNhanVien(form);
+      
     if (!loi) setForm(null);
     ketQua(loi, dangSua ? 'Đã cập nhật nhân viên!' : 'Đã thêm nhân viên!');
   };
 
-  const doiKhoa = (nv) => {
+  const doiKhoa = async (nv) => {
     const canhBao = !nv.biKhoa && nv.dangXuLy > 0
       ? `\nNhân viên đang có ${nv.dangXuLy} đơn chưa kết thúc. Sau khi khóa, hãy phân công lại các đơn này.`
       : '';
     if (!window.confirm(`${nv.biKhoa ? 'Mở khóa' : 'Khóa'} tài khoản ${nv.taiKhoan}?${canhBao}`)) return;
-    ketQua(datKhoaNhanVien(nv.taiKhoan, !nv.biKhoa), nv.biKhoa ? 'Đã mở khóa!' : 'Đã khóa tài khoản!');
+    
+    const loi = await datKhoaNhanVien(nv.taiKhoan, !nv.biKhoa);
+    ketQua(loi, nv.biKhoa ? 'Đã mở khóa!' : 'Đã khóa tài khoản!');
   };
 
   const o = (ten, nhan, props) => (
@@ -52,6 +99,8 @@ export default function QuanLyNhanVienPage() {
       <input className={LOP_O} value={form[ten]} onChange={(e) => setForm({ ...form, [ten]: e.target.value })} {...props} />
     </label>
   );
+
+  if (loading) return <AdminLayout><div className="p-8 text-center">Đang tải dữ liệu...</div></AdminLayout>;
 
   return (
     <AdminLayout>

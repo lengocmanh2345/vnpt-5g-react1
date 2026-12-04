@@ -14,6 +14,13 @@ const CAC_TAB = [
 
 const nhomCua = (maChat) => (laGuest(maChat) ? 'GUEST' : 'THANH_VIEN');
 
+// Ngày của tin nhắn dạng dd/mm/yyyy để dùng với bộ lọc ngày
+const ngayTin = (t) => {
+  const d = new Date(t.thoiDiem);
+  const hai = (n) => String(n).padStart(2, '0');
+  return { ngayTao: `${hai(d.getDate())}/${hai(d.getMonth() + 1)}/${d.getFullYear()}` };
+};
+
 const tenNV = (tin) => tin.tenNhanVien || tin.hoTen;
 
 const layNhanVien = (ds) => [...new Set(ds.filter((t) => t.loai === 'admin').map(tenNV))];
@@ -49,7 +56,7 @@ export default function QuanLyTuVanPage() {
         timestamp: tinMoiNhat.thoiDiem || 0,
       };
     })
-    .filter((k) => (!ngayLoc.tu && !ngayLoc.den) || (nhom.get(k.maChat) || []).some((t) => trongKhoang(t, ngayLoc.tu, ngayLoc.den)))
+    .filter((k) => (!ngayLoc.tu && !ngayLoc.den) || (nhom.get(k.maChat) || []).some((t) => trongKhoang(ngayTin(t), ngayLoc.tu, ngayLoc.den)))
     .sort((a, b) => b.timestamp - a.timestamp);
 
   const danhSachTheoTab = danhSachKhach.filter((k) => nhomCua(k.maChat) === tab);
@@ -60,9 +67,11 @@ export default function QuanLyTuVanPage() {
 
   // Cập nhật trực tiếp
   useEffect(() => {
-    if (!localStorage.getItem('adminToken')) {
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem('user') || 'null'); } catch { /* bỏ qua */ }
+    if (!localStorage.getItem('token') || user?.role !== 'admin') {
       navigate('/admin/login');
-      return;
+      return undefined;
     }
     const dongBo = () => setTatCaTin(docTatCa());
     dongBo();

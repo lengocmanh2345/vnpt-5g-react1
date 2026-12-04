@@ -8,17 +8,26 @@ const bayGio = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
+// ISO (từ server) -> giá trị cho ô datetime-local, theo giờ máy
+const dangInput = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
 export default function HenLichLapDat({ yc, onXong }) {
   const suCo = yc.loaiYeuCau === 'BAO_SU_CO';
   const tenLich = suCo ? 'lịch kỹ thuật viên' : 'lịch lắp đặt';
-  const [thoiGian, setThoiGian] = useState(yc.lichHen?.thoiGian || '');
+  const [thoiGian, setThoiGian] = useState(dangInput(yc.lichHen?.thoiGian));
   const [ghiChu, setGhiChu] = useState(yc.lichHen?.ghiChu || '');
 
-  const luu = (e) => {
+  const luu = async (e) => {
     e.preventDefault();
     const nhanVien = layNhanVien();
     const loi = nhanVien
-      ? henLichLapDat(yc.id, thoiGian, ghiChu, nhanVien)
+      ? await henLichLapDat(yc.id, thoiGian, ghiChu)
       : 'Phiên đăng nhập đã hết, hãy đăng nhập lại.';
     onXong(loi || 'Đã lưu lịch hẹn.');
   };

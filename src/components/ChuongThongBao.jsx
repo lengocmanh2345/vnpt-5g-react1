@@ -1,21 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { layThongBao, danhDauThongBaoDaDoc } from '../utils/thongBao';
-import { theoDoiYeuCau } from '../utils/yeuCau';
+import { layThongBao, theoDoiThongBao, danhDauThongBaoDaDoc } from '../utils/thongBao';
 
-export default function ChuongThongBao({ sdt }) {
-  const [danhSach, setDanhSach] = useState(() => layThongBao(sdt));
+// Chuông thông báo của khách. Dữ liệu lấy từ bảng notifications qua API /notifications
+export default function ChuongThongBao() {
+  const [danhSach, setDanhSach] = useState(layThongBao);
   const [mo, setMo] = useState(false);
   const khungRef = useRef(null);
   const navigate = useNavigate();
   const soMoi = danhSach.filter((t) => !t.daDoc).length;
 
   // Tự cập nhật khi nhân viên xử lý đơn
-  useEffect(() => {
-    const taiLai = () => setDanhSach(layThongBao(sdt));
-    taiLai();
-    return theoDoiYeuCau(taiLai);
-  }, [sdt]);
+  useEffect(() => theoDoiThongBao(() => setDanhSach(layThongBao())), []);
 
   // Bấm ra ngoài thì đóng
   useEffect(() => {
@@ -27,10 +23,7 @@ export default function ChuongThongBao({ sdt }) {
     return () => document.removeEventListener('mousedown', bamNgoai);
   }, [mo]);
 
-  const daDoc = (dsMa) => {
-    danhDauThongBaoDaDoc(sdt, dsMa);
-    setDanhSach(layThongBao(sdt));
-  };
+  const daDoc = (dsMa) => danhDauThongBaoDaDoc(dsMa);
 
   const xem = (tin) => {
     daDoc([tin.ma]);
@@ -55,7 +48,7 @@ export default function ChuongThongBao({ sdt }) {
           <div className="p-3 border-b flex justify-between items-center">
             <h3 className="font-bold text-gray-800">Thông báo</h3>
             {soMoi > 0 && (
-              <button type="button" onClick={() => daDoc(danhSach.map((t) => t.ma))} className="text-xs font-bold text-vnpt-blue hover:underline">
+              <button type="button" onClick={() => daDoc()} className="text-xs font-bold text-vnpt-blue hover:underline">
                 Đọc tất cả
               </button>
             )}

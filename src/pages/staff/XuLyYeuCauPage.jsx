@@ -13,7 +13,7 @@ import { chatCuaToiHoacTrong } from '../../utils/nhanChat';
 import { layCanhBao } from '../../utils/canhBao';
 import {
   docYeuCau, theoDoiYeuCau, chuyenTrangThai,
-  getTrangThaiInfo, tenHanhDong, daKetThuc, coHenLich,
+  getTrangThaiInfo, tenHanhDong, daKetThuc, coHenLich, dinhDangLich,
 } from '../../utils/yeuCau';
 
 // Số tin nhắn khách gửi mà chưa nhân viên nào xem
@@ -67,12 +67,12 @@ export default function XuLyYeuCauPage() {
     setThongBao('');
   };
 
-  const thucHien = (hanhDong, thanhCong) => {
+  const thucHien = async (hanhDong, thanhCong) => {
     if (!layNhanVien() || layNhanVien().taiKhoan !== nhanVien.taiKhoan) {
       setThongBao('Phiên đăng nhập đã thay đổi, hãy tải lại trang.');
       return false;
     }
-    const loi = hanhDong();
+    const loi = await hanhDong();
     taiLai();
     setThongBao(loi || thanhCong);
     if (!loi) setPhanHoi('');
@@ -207,9 +207,9 @@ export default function XuLyYeuCauPage() {
                 <ol className="space-y-2">
                   {yc.lichSu?.map((ls, i) => (
                     <li key={i} className="text-sm border-l-2 border-blue-100 pl-3">
-                      <strong>{tenHanhDong(ls.hanhDong, yc.loaiYeuCau)}</strong> • {ls.nhanVien}
-                      <span className="block text-xs text-gray-400">{ls.thoiGian}</span>
-                      {ls.ghiChu && <span className="text-gray-600">{ls.ghiChu}</span>}
+                      <strong>{tenHanhDong(ls.hanhDong)}</strong>{ls.nguoi ? ` • ${ls.nguoi}` : ''}
+                      <span className="block text-xs text-gray-400">{dinhDangLich(ls.thoiGian)}</span>
+                      {ls.noiDung && <span className="text-gray-600">{ls.noiDung}</span>}
                     </li>
                   ))}
                 </ol>

@@ -1,8 +1,10 @@
+import { API_URL } from '../../utils/api';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout';
+import PhanTrang, { usePhanTrang } from '../../components/PhanTrang';
 import Toast from '../../components/Toast';
-import { docYeuCau, theoDoiYeuCau, getTrangThaiInfo } from '../../utils/yeuCau';
+import { getTrangThaiInfo } from '../../utils/yeuCau';
 import { gopKhachHang } from '../../utils/khachHang';
 import { NhanLoai } from '../../components/ThongTinLoai';
 import BoLocNgay from '../../components/BoLocNgay';
@@ -14,43 +16,73 @@ const NHOM = {
   CHUA_CO_GOI: { text: 'Chưa có gói', color: 'bg-gray-100 text-gray-600' },
 };
 
-const layDanhSach = () => {
-  let taiKhoan = [];
-  try {
-    taiKhoan = JSON.parse(localStorage.getItem('customers')) || [];
-  } catch {
-    // dữ liệu hỏng thì bỏ qua
-  }
-  return gopKhachHang(taiKhoan, docYeuCau());
-};
-
 export default function QuanLyKhachHangPage() {
-  const [khachHang, setKhachHang] = useState(layDanhSach);
+  const [khachHang, setKhachHang] = useState([]);
   const [tuKhoa, setTuKhoa] = useState('');
   const [locNhom, setLocNhom] = useState('ALL');
   const [sdtChon, setSdtChon] = useState(null);
   const [toast, setToast] = useState(null);
   const [ngayLoc, setNgayLoc] = useState({ tu: '', den: '' });
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (!localStorage.getItem('adminToken')) {
-      navigate('/admin/login');
-      return;
+  // Hàm gọi API lấy dữ liệu
+  const fetchData = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return navigate('/admin/login');
+
+      // Gọi song song 2 API: Danh sách khách hàng và Danh sách yêu cầu
+      const [resCus, resReq] = await Promise.all([
+        fetch(`${API_URL}/users?role=customer`, {
+          headers: { Authorization: `Bearer ${token}` }
+        }),
+        fetch(`${API_URL}/requests`, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+      ]);
+
+      if (!resCus.ok || !resReq.ok) throw new Error('Lỗi tải dữ liệu');
+
+      const customersData = await resCus.json();
+      const requestsData = await resReq.json();
+
+      // API /requests đã trả đúng định dạng giao diện dùng (sdt, trangThai, tenGoi, taoLuc...)
+      const mappedRequests = requestsData;
+
+      // Map dữ liệu khách hàng
+      const mappedCustomers = customersData.map(c => ({
+        sdt: c.sdt, // khách hàng đăng nhập bằng SĐT
+        hoTen: c.hoTen,
+        diaChi: c.diaChi || '',
+        cccd: c.cccd || ''
+      }));
+
+      // Gộp dữ liệu (Gọi hàm từ file khachHang.js)
+      const result = gopKhachHang(mappedCustomers, mappedRequests);
+      setKhachHang(result);
+    } catch (error) {
+      console.error(error);
+      setToast({ message: 'Không thể tải danh sách khách hàng', type: 'error' });
+    } finally {
+      setLoading(false);
     }
-    return theoDoiYeuCau(() => setKhachHang(layDanhSach()));
+  };
+
+  useEffect(() => {
+    fetchData();
   }, [navigate]);
 
   const tim = tuKhoa.trim().toLowerCase();
   const hienThi = khachHang.filter((kh) =>
     (locNhom === 'ALL' || kh.nhom === locNhom) &&
-    // Có lọc ngày thì chỉ giữ khách có yêu cầu được gửi trong khoảng đó
     ((!ngayLoc.tu && !ngayLoc.den) || kh.yeuCau.some((y) => trongKhoang(y, ngayLoc.tu, ngayLoc.den))) &&
     (!tim || [kh.hoTen, kh.sdt, kh.diaChi].some((v) => String(v || '').toLowerCase().includes(tim)))
   );
+  const phanTrang = usePhanTrang(hienThi, 10);
+  
   const chiTiet = khachHang.find((kh) => kh.sdt === sdtChon);
 
-  // Hàm copy SĐT (nếu cần dùng cho các nền tảng khác)
   const handleCopyPhone = async (sdt) => {
     try {
       await navigator.clipboard.writeText(sdt);
@@ -59,6 +91,8 @@ export default function QuanLyKhachHangPage() {
       setToast({ message: 'Không sao chép được SĐT!', type: 'error' });
     }
   };
+
+  if (loading) return <AdminLayout><div className="p-8 text-center">Đang tải dữ liệu...</div></AdminLayout>;
 
   return (
     <AdminLayout>
@@ -105,7 +139,7 @@ export default function QuanLyKhachHangPage() {
             {hienThi.length === 0 ? (
               <tr><td colSpan="6" className="text-center p-8 text-gray-400">Không tìm thấy khách hàng.</td></tr>
             ) : (
-              hienThi.map((kh) => (
+              phanTrang.dsTrang.map((kh) => (
                 <tr key={kh.sdt} className="border-t border-gray-100 hover:bg-gray-50 transition-colors">
                   <td className="p-4">
                     <div className="flex items-center gap-3">
@@ -139,6 +173,7 @@ export default function QuanLyKhachHangPage() {
             )}
           </tbody>
         </table>
+        <PhanTrang {...phanTrang} />
       </div>
 
       {chiTiet && (

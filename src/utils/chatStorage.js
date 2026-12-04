@@ -1,131 +1,156 @@
-// Phần dùng chung cho widget khách và trang Admin.
-// Lưu ý: localStorage chỉ đồng bộ giữa các tab cùng trình duyệt, cùng origin.
-// Khi có backend, thay nội dung file này bằng các lời gọi API.
-
-const KEY_TIN_NHAN = 'danhSachCauHoi';
-const KEY_TAT_AI = 'chatTatAI';
+import { API_URL } from './api';
+// Chat lưu trong MySQL qua API. Giữ nguyên các hàm đồng bộ cũ để các trang không phải sửa:
+// dữ liệu nằm trong bộ nhớ đệm, được làm mới mỗi 2 giây; thao tác ghi cập nhật đệm ngay (lạc quan)
+// rồi gửi lên server ở nền.
 const KEY_GUEST_ID = 'guestId';
-const SU_KIEN = 'chat-thay-doi';
 
-const docJSON = (key, macDinh) => {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? macDinh;
-  } catch {
-    return macDinh;
-  }
-};
+let tinNhan = [];
+let phien = {}; // { maChat: { aiTat, phuTrach: { taiKhoan, hoTen } | null } }
+let dauVan = '';
+let daTai = false;
+let dangGui = 0;
+let hen = null;
+const nguoiNghe = new Set();
+const bao = () => nguoiNghe.forEach((f) => f());
 
-const ghiJSON = (key, giaTri) => {
-  localStorage.setItem(key, JSON.stringify(giaTri));
-  window.dispatchEvent(new Event(SU_KIEN)); // báo cho chính tab hiện tại
-};
-
-// Mã ngẫu nhiên, chạy được cả trên HTTP
 const taoMa = (soByte) =>
   Array.from(crypto.getRandomValues(new Uint8Array(soByte)))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase();
+    .map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 
 export const layGuestId = () => {
   let id = localStorage.getItem(KEY_GUEST_ID);
-  if (!id) {
+  if (!id || !/^GUEST-[0-9A-F]{8}$/.test(id)) {
     id = `GUEST-${taoMa(4)}`;
     localStorage.setItem(KEY_GUEST_ID, id);
   }
   return id;
 };
 
+const layToken = () => localStorage.getItem('token');
+const layUser = () => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } };
+const layVaiTro = () => (layToken() ? layUser()?.role : undefined);
+
 export const layNguoiDung = () => {
-  const sdt = localStorage.getItem('customerPhone');
-  if (sdt && sdt !== 'GUEST') {
-    return {
-      maChat: sdt,
-      hoTen: docJSON('customerInfo', null)?.hoTen || 'Khách hàng',
-      loaiKhach: 'THANH_VIEN',
-    };
+  const u = layUser();
+  if (layToken() && u?.role === 'customer') {
+    return { maChat: u.username || u.phone, hoTen: u.name || 'Khách hàng', loaiKhach: 'THANH_VIEN', id: u.id };
   }
   const maChat = layGuestId();
   return { maChat, hoTen: `Khách ${maChat}`, loaiKhach: 'GUEST' };
 };
 
-// "GUEST" (dữ liệu cũ) và "GUEST-xxxx" đều là khách ẩn danh
 export const laGuest = (maChat) => String(maChat).startsWith('GUEST');
 
-export const docTatCa = () => docJSON(KEY_TIN_NHAN, []);
+// ---------- Gọi API ----------
+const goiApi = async (duong, phuongThuc = 'GET', body) => {
+  const token = layToken();
+  const res = await fetch(`${API_URL}${duong}`, {
+    method: phuongThuc,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || data.error || 'Có lỗi xảy ra.');
+  return data;
+};
+
+export const lamMoiChat = async () => {
+  if (dangGui > 0) return; // đang gửi lên server: tránh ghi đè bản lạc quan
+  const vaiTro = layVaiTro();
+  const duong = vaiTro === 'admin' || vaiTro === 'staff' ? '/chat/all'
+    : vaiTro === 'customer' ? '/chat/mine' : `/chat/guest/${layGuestId()}`;
+  try {
+    const data = await goiApi(duong);
+    if (dangGui > 0) return;
+    const dau = JSON.stringify(data);
+    if (dau !== dauVan || !daTai) {
+      dauVan = dau; tinNhan = data.tinNhan || []; phien = data.phien || {}; daTai = true;
+      bao();
+    }
+  } catch (e) { console.error('Không tải được chat:', e.message); }
+};
+
+// Chạy một thao tác ghi ở nền. Lỗi thì hoàn tác (tải lại từ server).
+export const goiChat = async (duong, phuongThuc, body) => {
+  dangGui += 1;
+  let loi = null;
+  try { await goiApi(duong, phuongThuc, body); } catch (e) { loi = e; console.error('Lỗi chat:', e.message); }
+  dangGui -= 1;
+  if (loi) { dauVan = ''; }
+  await lamMoiChat();
+  return loi ? loi.message : null;
+};
+
+export const layPhien = (maChat) => phien[maChat];
+export const capNhatPhien = (maChat, thayDoi) => {
+  phien = { ...phien, [maChat]: { aiTat: false, phuTrach: null, ...phien[maChat], ...thayDoi } };
+  bao();
+};
+
+const enc = encodeURIComponent;
+
+// ---------- Hàm cũ (giữ nguyên tên, chạy đồng bộ trên bộ nhớ đệm) ----------
+export const docTatCa = () => tinNhan;
 
 export const docHoiThoai = (maChat) =>
-  docTatCa()
-    .filter((t) => t.sdt === maChat)
-    .sort((a, b) => a.thoiDiem - b.thoiDiem || 0);
+  tinNhan.filter((t) => t.sdt === maChat).sort((a, b) => a.thoiDiem - b.thoiDiem);
 
 export const themTinNhan = (tin) => {
   const bayGio = Date.now();
   const tinMoi = {
-    id: `${bayGio}-${taoMa(4)}`,
-    thoiDiem: bayGio,
-    ngayTao: new Date(bayGio).toLocaleString('vi-VN'),
+    id: `${bayGio}-${taoMa(4)}`, thoiDiem: bayGio, ngayTao: new Date(bayGio).toLocaleString('vi-VN'),
     ...tin,
   };
-  ghiJSON(KEY_TIN_NHAN, [...docTatCa(), tinMoi]);
+  tinNhan = [...tinNhan, tinMoi];
+  bao();
+  // Tin của nhân viên, hoặc của khách đã đăng nhập: gửi bằng tài khoản. Còn lại là khách vãng lai.
+  const dungTaiKhoan = tin.loai === 'admin' || layVaiTro() === 'customer';
+  if (dungTaiKhoan) {
+    goiChat('/chat', 'POST', { message: tin.noiDung, client_id: tinMoi.id, chat_key: tin.sdt, ho_ten: tin.hoTen });
+  } else {
+    goiChat('/chat/guest', 'POST', { guest_id: tin.sdt, message: tin.noiDung, client_id: tinMoi.id, loai: tin.loai });
+  }
   return tinMoi;
 };
 
-export const danhDauDaDoc = (maChat) => {
-  let coThayDoi = false;
-  const moi = docTatCa().map((t) => {
-    if (t.sdt === maChat && t.loai === 'khach' && !t.daDoc) {
-      coThayDoi = true;
-      return { ...t, daDoc: true };
-    }
-    return t;
-  });
-  if (coThayDoi) ghiJSON(KEY_TIN_NHAN, moi); // chỉ ghi khi cần, tránh lặp vô hạn
+const capNhatTin = (dieuKien, thayDoi, duong, phuongThuc = 'PUT') => {
+  if (!tinNhan.some(dieuKien)) return;
+  tinNhan = tinNhan.map((t) => (dieuKien(t) ? { ...t, ...thayDoi } : t));
+  bao();
+  goiChat(duong, phuongThuc);
 };
 
-export const danhDauKhachDaXem = (maChat) => {
-  let coThayDoi = false;
-  const moi = docTatCa().map((t) => {
-    if (t.sdt === maChat && t.loai === 'admin' && !t.khachDaXem) {
-      coThayDoi = true;
-      return { ...t, khachDaXem: true };
-    }
-    return t;
-  });
-  if (coThayDoi) ghiJSON(KEY_TIN_NHAN, moi); // chỉ ghi khi cần
-};
+export const danhDauDaDoc = (maChat) =>
+  capNhatTin((t) => t.sdt === maChat && t.loai === 'khach' && !t.daDoc, { daDoc: true }, `/chat/${enc(maChat)}/read`);
 
-export const danhDauDaPhanHoi = (maChat) => {
-  ghiJSON(
-    KEY_TIN_NHAN,
-    docTatCa().map((t) =>
-      t.sdt === maChat && t.loai === 'khach' ? { ...t, trangThai: 'DA_PHAN_HOI' } : t
-    )
-  );
-};
+export const danhDauKhachDaXem = (maChat) =>
+  capNhatTin((t) => t.sdt === maChat && t.loai === 'admin' && !t.khachDaXem, { khachDaXem: true }, `/chat/${enc(maChat)}/seen`);
 
-export const aiDangBat = (maChat) => !docJSON(KEY_TAT_AI, {})[maChat];
+export const danhDauDaPhanHoi = (maChat) =>
+  capNhatTin((t) => t.sdt === maChat && t.loai === 'khach' && t.trangThai !== 'DA_PHAN_HOI', { trangThai: 'DA_PHAN_HOI' }, `/chat/${enc(maChat)}/answered`);
+
+export const aiDangBat = (maChat) => !phien[maChat]?.aiTat;
 
 export const datCheDoAI = (maChat, bat) => {
-  const ds = docJSON(KEY_TAT_AI, {});
-  if (bat) delete ds[maChat];
-  else ds[maChat] = true;
-  ghiJSON(KEY_TAT_AI, ds);
+  if (aiDangBat(maChat) === !!bat) return;
+  capNhatPhien(maChat, { aiTat: !bat });
+  goiChat(`/chat/${enc(maChat)}/ai`, 'PUT', { bat: !!bat });
 };
 
 export const xoaHoiThoai = (maChat) => {
-  ghiJSON(KEY_TIN_NHAN, docTatCa().filter((t) => t.sdt !== maChat));
-  datCheDoAI(maChat, true);
+  tinNhan = tinNhan.filter((t) => t.sdt !== maChat);
+  const { [maChat]: _bo, ...conLai } = phien;
+  phien = conLai;
+  bao();
+  goiChat(`/chat/${enc(maChat)}`, 'DELETE');
 };
 
-// Gọi callback khi dữ liệu đổi. Trả về hàm hủy đăng ký.
 export const theoDoiThayDoi = (callback) => {
-  window.addEventListener('storage', callback); // từ tab khác
-  window.addEventListener(SU_KIEN, callback); // từ tab hiện tại
-  const duPhong = setInterval(callback, 2000);
+  nguoiNghe.add(callback);
+  if (!hen) hen = setInterval(lamMoiChat, 2000);
+  lamMoiChat();
   return () => {
-    window.removeEventListener('storage', callback);
-    window.removeEventListener(SU_KIEN, callback);
-    clearInterval(duPhong);
+    nguoiNghe.delete(callback);
+    if (!nguoiNghe.size && hen) { clearInterval(hen); hen = null; }
   };
 };

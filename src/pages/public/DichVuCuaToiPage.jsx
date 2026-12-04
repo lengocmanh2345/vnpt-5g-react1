@@ -1,34 +1,31 @@
+import { API_URL } from '../../utils/api';
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Header from '../../components/Header';
 import Toast from '../../components/Toast';
-import { danhSachGoiCuoc } from '../../data/goiCuocData';
-import { docYeuCau, theoDoiYeuCau, LOAI_YEU_CAU, layLoai } from '../../utils/yeuCau';
+import { LOAI_YEU_CAU, layLoai, docYeuCau, theoDoiYeuCau, lamMoiYeuCau, daTaiYeuCau } from '../../utils/yeuCau';
 import { layThueBao, yeuCauDangMo, lyDoKhongGui, taoYeuCauDichVu, LOAI_SU_CO } from '../../utils/thueBao';
 
 const CAC_NUT = ['DOI_GOI', 'BAO_SU_CO', 'NGUNG_DV'];
 
 const tien = (so) => (so != null ? `${Number(so).toLocaleString('vi-VN')}đ/tháng` : '');
 
-const docGoiCuoc = () => {
-  try {
-    const ds = JSON.parse(localStorage.getItem('danhSachGoiCuoc'));
-    return ds?.length ? ds : danhSachGoiCuoc;
-  } catch {
-    return danhSachGoiCuoc;
-  }
+// Lấy danh sách gói cước từ MySQL, đổi tên trường về dạng giao diện đang dùng
+const layGoiCuoc = async () => {
+  const res = await fetch(`${API_URL}/packages`);
+  if (!res.ok) throw new Error('Không tải được gói cước');
+  const ds = await res.json();
+  return ds.map((g) => ({ id: g.id, tenGoi: g.name, gia: g.price, loaiKhach: g.customer_type }));
 };
 
-// Cửa sổ nhập yêu cầu
-function FormYeuCau({ dichVu, loai, onDong, onGui }) {
+// Cửa sổ nhập yêu cầu (Giữ nguyên UI)
+function FormYeuCau({ dichVu, loai, tatCaGoi, onDong, onGui }) {
   const [idGoi, setIdGoi] = useState('');
   const [loaiSuCo, setLoaiSuCo] = useState('');
   const [noiDung, setNoiDung] = useState('');
   const [dongY, setDongY] = useState(false);
 
-  const tatCaGoi = docGoiCuoc();
   const goiHienTai = tatCaGoi.find((g) => g.tenGoi === dichVu.tenGoi);
-  // Chỉ cho đổi sang gói khác cùng đối tượng
   const goiDoiDuoc = tatCaGoi.filter(
     (g) => g.tenGoi !== dichVu.tenGoi && (!goiHienTai || g.loaiKhach === goiHienTai.loaiKhach)
   );
@@ -96,29 +93,46 @@ function FormYeuCau({ dichVu, loai, onDong, onGui }) {
 
 export default function DichVuCuaToiPage() {
   const navigate = useNavigate();
-  const sdt = localStorage.getItem('customerPhone');
-  const layCuaToi = () => docYeuCau().filter((y) => y.sdt === sdt);
-  const [yeuCau, setYeuCau] = useState(layCuaToi);
-  const [dangChon, setDangChon] = useState(null); // { dichVu, loai }
+  const [sdt, setSdt] = useState(null);
+  const [yeuCau, setYeuCau] = useState(docYeuCau);
+  const [tatCaGoi, setTatCaGoi] = useState([]);
+  const [dangChon, setDangChon] = useState(null);
   const [toast, setToast] = useState(null);
+  const [loading, setLoading] = useState(!daTaiYeuCau());
 
   useEffect(() => {
-    if (!sdt) {
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem('user') || 'null'); } catch { /* bỏ qua */ }
+    if (!localStorage.getItem('token') || user?.role !== 'customer') {
       navigate('/khach-hang/dang-nhap');
-      return;
+      return undefined;
     }
-    return theoDoiYeuCau(() => setYeuCau(docYeuCau().filter((y) => y.sdt === sdt)));
-  }, [navigate, sdt]);
+    setSdt(user.username); // username của khách chính là số điện thoại
+    layGoiCuoc().then(setTatCaGoi).catch((e) => console.error(e));
+    const dongBo = () => { setYeuCau(docYeuCau()); setLoading(!daTaiYeuCau()); };
+    dongBo();
+    return theoDoiYeuCau(dongBo);
+  }, [navigate]);
 
   const dichVu = layThueBao(yeuCau);
 
-  const gui = (duLieu) => {
-    const kq = taoYeuCauDichVu({ sdt, thueBaoId: dangChon.dichVu.id, ...duLieu });
-    setYeuCau(layCuaToi());
+  const gui = async (duLieu) => {
+    // Gọi hàm API (bây giờ là async)
+    const kq = await taoYeuCauDichVu({ 
+      sdt, 
+      thueBaoId: dangChon.dichVu.id, 
+      ...duLieu,
+      dsYeuCau: yeuCau // Truyền danh sách yêu cầu hiện tại vào
+    });
+    
+    await lamMoiYeuCau(); // Tải lại danh sách sau khi gửi
+    
     if (kq.loi) return setToast({ message: kq.loi, type: 'error' });
     setDangChon(null);
     setToast({ message: `Đã gửi yêu cầu ${kq.maYeuCau}!`, type: 'success' });
   };
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center">Đang tải...</div>;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -181,7 +195,7 @@ export default function DichVuCuaToiPage() {
         </div>
       </main>
 
-      {dangChon && <FormYeuCau {...dangChon} onDong={() => setDangChon(null)} onGui={gui} />}
+      {dangChon && <FormYeuCau {...dangChon} tatCaGoi={tatCaGoi} onDong={() => setDangChon(null)} onGui={gui} />}
     </div>
   );
 }

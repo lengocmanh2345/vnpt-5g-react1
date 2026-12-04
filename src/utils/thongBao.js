@@ -1,51 +1,55 @@
-// Thông báo cho khách, lấy từ nhật ký xử lý của các đơn
-import { docYeuCau } from './yeuCau';
+// Thông báo của khách hàng: lưu trong bảng notifications (MySQL), backend tạo ra
+// mỗi khi nhân viên đổi trạng thái hoặc hẹn lịch. Trạng thái "đã đọc" cũng lưu ở máy chủ,
+// nên khách đăng nhập trên thiết bị khác vẫn thấy đúng.
+import { goiApi, layKhach } from './api';
+import { dinhDangLich } from './yeuCau';
 
-const KEY = 'thongBaoDaDoc';
-
-// Chỉ báo những việc phía VNPT làm; việc khách tự làm và việc nội bộ thì bỏ qua
-const NOI_DUNG = {
-  DA_LIEN_HE: { icon: '📞', tieuDe: 'Nhân viên đã liên hệ' },
-  CAN_BO_SUNG: { icon: '⚠️', tieuDe: 'Cần bạn bổ sung thông tin' },
-  DA_DUYET: { icon: '✅', tieuDe: 'Yêu cầu đã được duyệt' },
-  HOAN_TAT: { icon: '🎉', tieuDe: 'Đã hoàn tất, mời bạn đánh giá' },
-  TU_CHOI: { icon: '❌', tieuDe: 'Yêu cầu bị từ chối' },
-  'HẸN LỊCH LẮP ĐẶT': { icon: '📅', tieuDe: 'Bạn có lịch lắp đặt' },
-  'ĐỔI LỊCH HẸN': { icon: '📅', tieuDe: 'Lịch lắp đặt đã thay đổi' },
-  'TIẾP NHẬN': { icon: '📝', tieuDe: 'Nhân viên đã tạo yêu cầu cho bạn' },
+const ICON = {
+  DA_LIEN_HE: '📞', CAN_BO_SUNG: '⚠️', DA_DUYET: '✅', HOAN_TAT: '🎉', TU_CHOI: '❌', HEN_LICH: '📅',
 };
+const ICON_SU_CO = { DA_LIEN_HE: '🛠️', HOAN_TAT: '✅' };
 
-const docDaDoc = () => {
+let boNho = [];
+let dauVan = '';
+let hen = null;
+const nguoiNghe = new Set();
+const bao = () => nguoiNghe.forEach((f) => f());
+
+const chuyenDoi = (n) => ({
+  ...n,
+  ma: n.id,
+  icon: (n.loaiYeuCau === 'BAO_SU_CO' && ICON_SU_CO[n.loai]) || ICON[n.loai] || '🔔',
+  thoiGian: dinhDangLich(n.thoiGian),
+  thoiDiem: Date.parse(n.thoiGian) || 0,
+});
+
+export const lamMoiThongBao = async () => {
+  if (!layKhach()) { if (boNho.length) { boNho = []; dauVan = ''; bao(); } return; }
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || {};
-  } catch {
-    return {};
-  }
+    const ds = await goiApi('/notifications');
+    const dau = JSON.stringify(ds);
+    if (dau !== dauVan) { dauVan = dau; boNho = ds.map(chuyenDoi); bao(); }
+  } catch (e) { console.error('Không tải được thông báo:', e.message); }
 };
 
-export const layThongBao = (sdt) => {
-  const daDoc = new Set(docDaDoc()[sdt] || []);
-  return docYeuCau()
-    .filter((yc) => yc.sdt === sdt)
-    .flatMap((yc) =>
-      (yc.lichSu || []).map((ls, i) => {
-        const mau = NOI_DUNG[ls.hanhDong];
-        // "Tiếp nhận" chỉ cần báo khi nhân viên tạo đơn hộ qua chat
-        if (!mau || (ls.hanhDong === 'TIẾP NHẬN' && yc.nguon !== 'CHAT')) return null;
-        const ma = `${yc.id}-${i}`; // nhật ký chỉ thêm vào cuối nên mã không đổi
-        return {
-          ...mau, ma, maYeuCau: yc.maYeuCau, ghiChu: ls.ghiChu,
-          thoiGian: ls.thoiGian, thoiDiem: ls.thoiDiem || 0, daDoc: daDoc.has(ma),
-        };
-      })
-    )
-    .filter(Boolean)
-    .reverse()
-    .sort((a, b) => b.thoiDiem - a.thoiDiem); // mới nhất lên đầu
+export const layThongBao = () => boNho;
+
+export const theoDoiThongBao = (callback) => {
+  nguoiNghe.add(callback);
+  if (!hen) hen = setInterval(lamMoiThongBao, 5000);
+  lamMoiThongBao();
+  return () => {
+    nguoiNghe.delete(callback);
+    if (!nguoiNghe.size && hen) { clearInterval(hen); hen = null; }
+  };
 };
 
-export const danhDauThongBaoDaDoc = (sdt, dsMa) => {
-  const tatCa = docDaDoc();
-  tatCa[sdt] = [...new Set([...(tatCa[sdt] || []), ...dsMa])];
-  localStorage.setItem(KEY, JSON.stringify(tatCa));
+// dsMa: mảng id thông báo; không truyền thì đánh dấu tất cả
+export const danhDauThongBaoDaDoc = async (dsMa) => {
+  const ids = dsMa ? new Set(dsMa) : null;
+  boNho = boNho.map((t) => (!ids || ids.has(t.ma) ? { ...t, daDoc: true } : t));
+  bao();
+  try { await goiApi('/notifications/read', { method: 'PATCH', body: dsMa ? { ids: dsMa } : {} }); } catch (e) { console.error(e.message); }
+  dauVan = '';
+  lamMoiThongBao();
 };

@@ -3,18 +3,22 @@ import { Link, useLocation } from 'react-router-dom';
 import HoTroChat from './HoTroChat';
 import ChuongThongBao from './ChuongThongBao';
 import { docHoiThoai, theoDoiThayDoi } from '../utils/chatStorage';
+import { layKhach } from '../utils/api';
 
 export default function Header() {
   const location = useLocation();
-  const customerPhone = localStorage.getItem('customerPhone'); 
+  // Chỉ tài khoản khách hàng mới có menu khách (username của khách là số điện thoại)
+  const customerPhone = layKhach()?.username;
+  
   const isActive = (path) => location.pathname === path;
 
   const [moHoTro, setMoHoTro] = useState(false);
-  const [tinNhan, setTinNhan] = useState([]);
   const dongHoTro = useCallback(() => setMoHoTro(false), []);
+
+  // Theo dõi tin nhắn để hiện số tin mới của nhân viên trên nút "Hỗ Trợ"
+  const [tinNhan, setTinNhan] = useState([]);
   const soTinMoi = tinNhan.filter((t) => t.loai === 'admin' && !t.khachDaXem).length;
 
-  // Theo dõi tin nhắn để cập nhật khung chat và số tin mới
   useEffect(() => {
     if (!customerPhone) return;
     const dongBo = () => {
@@ -25,7 +29,7 @@ export default function Header() {
     return theoDoiThayDoi(dongBo);
   }, [customerPhone]);
 
-  const huyHieu = soTinMoi > 0 && (
+  const huyHieu = soTinMoi > 0 && !moHoTro && (
     <span className="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] leading-none px-1.5 py-1 rounded-full">{soTinMoi}</span>
   );
 
@@ -62,14 +66,13 @@ export default function Header() {
         </nav>
         
         <div className="flex items-center gap-4">
-          {/* Nút Hỗ trợ cho điện thoại, vì menu phía trên bị ẩn */}
           {customerPhone && (
             <button type="button" onClick={() => setMoHoTro(true)} className="md:hidden relative font-bold text-vnpt-blue">
               Hỗ Trợ
               {huyHieu}
             </button>
           )}
-          {customerPhone && <ChuongThongBao key={customerPhone} sdt={customerPhone} />}
+          {customerPhone && <ChuongThongBao key={customerPhone} />}
           {customerPhone ? (
             <Link to="/lich-su-don-hang" className="flex items-center gap-2 p-1 md:pr-4 rounded-full border border-blue-200 bg-white text-vnpt-blue font-bold hover:border-vnpt-orange hover:text-vnpt-orange hover:shadow-sm transition-all">
               <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center text-lg">
@@ -88,7 +91,7 @@ export default function Header() {
         </div>
 
       </div>
-      {customerPhone && moHoTro && <HoTroChat tinNhan={tinNhan} onClose={dongHoTro} />}
+      {customerPhone && moHoTro && <HoTroChat onClose={dongHoTro} />}
     </header>
   );
 }

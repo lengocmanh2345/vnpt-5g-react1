@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
+import { layKhach } from '../utils/api';
 
 // Ba thẻ ứng với ba phần của đề tài: tư vấn, đăng ký, quản lý yêu cầu
 export default function BaTheChucNang() {
-  const daDangNhap = !!localStorage.getItem('customerPhone');
+  const daDangNhap = !!layKhach();
 
   const cacThe = [
     {

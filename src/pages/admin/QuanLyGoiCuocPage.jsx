@@ -1,7 +1,7 @@
+import { API_URL } from '../../utils/api';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout';
-import { danhSachGoiCuoc } from '../../data/goiCuocData';
 import Toast from '../../components/Toast'; 
 
 const FORM_TRONG = { id: '', tenGoi: '', gia: '', tocDo: '', data: '', loaiKhach: 'CA_NHAN' };
@@ -10,28 +10,48 @@ export default function QuanLyGoiCuocPage() {
   const [goiCuoc, setGoiCuoc] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [toast, setToast] = useState(null); 
+  const [loading, setLoading] = useState(true);
   
-  const [formData, setFormData] = useState(FORM_TRONG); // gia lưu dạng chuỗi có dấu chấm
-  const [idDangSua, setIdDangSua] = useState(null); // null = đang thêm mới
+  const [formData, setFormData] = useState(FORM_TRONG); 
+  const [idDangSua, setIdDangSua] = useState(null); 
   
   const navigate = useNavigate();
 
+  const fetchGoiCuoc = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return navigate('/admin/login');
+      
+      const res = await fetch(`${API_URL}/packages/all`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Lỗi tải dữ liệu');
+      
+      const data = await res.json();
+      const mappedData = data.map(item => ({
+        id: item.id,
+        tenGoi: item.name,
+        gia: item.price,
+        tocDo: item.speed,
+        data: item.data_limit,
+        loaiKhach: item.customer_type,
+        status: item.status
+      }));
+      setGoiCuoc(mappedData);
+    } catch (error) {
+      setToast({ message: 'Không thể tải danh sách gói cước', type: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    if (!localStorage.getItem('adminToken')) navigate('/admin/login');
-    
-    const savedData = JSON.parse(localStorage.getItem('danhSachGoiCuoc'));
-    setGoiCuoc(savedData || danhSachGoiCuoc);
+    fetchGoiCuoc();
   }, [navigate]);
 
-  // Hàm xử lý khi gõ giá tiền (Tự động thêm dấu chấm)
   const handleGiaChange = (e) => {
-    // 1. Xóa tất cả các ký tự không phải là số
     let rawValue = e.target.value.replace(/\D/g, '');
-    
-    // 2. Thêm dấu chấm sau mỗi 3 chữ số
     let formattedValue = rawValue.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    
-    // 3. Cập nhật state
     setFormData({ ...formData, gia: formattedValue });
   };
 
@@ -47,13 +67,7 @@ export default function QuanLyGoiCuocPage() {
     setIsModalOpen(true);
   };
 
-  const luuDanhSach = (ds) => {
-    setGoiCuoc(ds);
-    localStorage.setItem('danhSachGoiCuoc', JSON.stringify(ds));
-  };
-
-  // Dùng chung cho thêm mới và sửa
-  const handleLuu = (e) => {
+  const handleLuu = async (e) => {
     e.preventDefault();
     const dangSua = idDangSua !== null;
     const id = formData.id.trim();
@@ -63,39 +77,68 @@ export default function QuanLyGoiCuocPage() {
     const baoLoi = (message) => setToast({ message, type: 'error' });
 
     if (!id || !tenGoi || !tocDo || !data) return baoLoi('Vui lòng nhập đầy đủ thông tin!');
-
-    // Bỏ qua chính gói đang sửa khi kiểm tra trùng
-    const goiKhac = goiCuoc.filter((g) => !dangSua || g.id !== idDangSua);
-    if (!dangSua && goiKhac.some((g) => String(g.id).toLowerCase() === id.toLowerCase())) {
-      return baoLoi('Mã gói cước (ID) này đã tồn tại! Vui lòng chọn mã khác.');
-    }
-    if (goiKhac.some((g) => g.tenGoi.trim().toLowerCase() === tenGoi.toLowerCase())) {
-      return baoLoi('Tên gói cước này đã tồn tại!');
-    }
-
-    // Khi lưu, xóa dấu chấm để lưu dạng số
+    
     const gia = parseInt(formData.gia.replace(/\./g, ''), 10);
     if (isNaN(gia) || gia <= 0) return baoLoi('Vui lòng nhập giá tiền hợp lệ!');
 
-    const thongTin = { tenGoi, gia, tocDo, data, loaiKhach: formData.loaiKhach };
-    luuDanhSach(
-      dangSua
-        ? goiCuoc.map((g) => (g.id === idDangSua ? { ...g, ...thongTin } : g))
-        : [...goiCuoc, { id, ...thongTin }]
-    );
-    dongForm();
-    setToast({ message: dangSua ? 'Cập nhật gói cước thành công!' : 'Thêm gói cước thành công!', type: 'success' });
+    const payload = {
+      id: id,
+      name: tenGoi,
+      price: gia,
+      speed: tocDo,
+      data_limit: data,
+      customer_type: formData.loaiKhach
+    };
+
+    try {
+      const token = localStorage.getItem('token');
+      const url = dangSua 
+        ? `${API_URL}/packages/${idDangSua}` 
+        : `${API_URL}/packages`;
+      
+      const res = await fetch(url, {
+        method: dangSua ? 'PUT' : 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const dataRes = await res.json();
+      if (!res.ok) return baoLoi(dataRes.message || 'Có lỗi xảy ra');
+
+      await fetchGoiCuoc();
+      dongForm();
+      setToast({ message: dangSua ? 'Cập nhật thành công!' : 'Thêm thành công!', type: 'success' });
+    } catch (error) {
+      baoLoi('Lỗi kết nối máy chủ');
+    }
   };
 
-  const handleXoa = (id) => {
+  const handleXoa = async (id) => {
     if (goiCuoc.length <= 1) {
       return setToast({ message: 'Phải giữ lại ít nhất 1 gói cước!', type: 'error' });
     }
     if (window.confirm("Bạn có chắc chắn muốn xóa gói cước này?")) {
-      luuDanhSach(goiCuoc.filter(g => g.id !== id));
-      setToast({ message: 'Đã xóa gói cước!', type: 'success' });
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${API_URL}/packages/${id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        
+        if (!res.ok) throw new Error();
+        
+        await fetchGoiCuoc();
+        setToast({ message: 'Đã xóa gói cước!', type: 'success' });
+      } catch (error) {
+        setToast({ message: 'Lỗi khi xóa gói cước', type: 'error' });
+      }
     }
   };
+
+  if (loading) return <AdminLayout><div className="p-8 text-center">Đang tải dữ liệu...</div></AdminLayout>;
 
   return (
     <AdminLayout>
@@ -129,7 +172,6 @@ export default function QuanLyGoiCuocPage() {
               <tr key={goi.id} className="border-t border-gray-100 hover:bg-gray-50">
                 <td className="p-4 font-bold text-vnpt-blue">{goi.id}</td>
                 <td className="p-4 font-medium text-gray-800">{goi.tenGoi}</td>
-                {/* Hiển thị giá có dấu chấm */}
                 <td className="p-4 font-semibold text-vnpt-orange">{goi.gia.toLocaleString('vi-VN')}đ</td>
                 <td className="p-4">{goi.tocDo}</td>
                 <td className="p-4">{goi.data}</td>
@@ -148,7 +190,6 @@ export default function QuanLyGoiCuocPage() {
         </table>
       </div>
 
-      {/* MODAL THÊM GÓI CƯỚC */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl">
@@ -176,7 +217,6 @@ export default function QuanLyGoiCuocPage() {
 
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-1">Giá (VNĐ) *</label>
-                {/* Đổi type="number" thành type="text" để nhận dấu chấm */}
                 <input 
                   required 
                   type="text" 

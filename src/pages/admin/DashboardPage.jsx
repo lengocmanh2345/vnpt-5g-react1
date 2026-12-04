@@ -12,25 +12,22 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
-import { DANH_SACH_TRANG_THAI, LOAI_YEU_CAU, docYeuCau } from '../../utils/yeuCau';
-import { docTatCa } from '../../utils/chatStorage';
-import { layDanhSachNhanVien } from '../../utils/auth';
-import { tinhThongKe } from '../../utils/thongKe';
-import { trongKhoang } from '../../utils/locNgay';
+import { DANH_SACH_TRANG_THAI, LOAI_YEU_CAU } from '../../utils/yeuCau';
+import { goiApi, layUser, layToken } from '../../utils/api';
 import BoLocNgay from '../../components/BoLocNgay';
 
 // Đăng ký các thành phần của Chart.js
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Title, Tooltip, Legend);
 
-// Màu cột theo trạng thái
+// Màu cột theo mã trạng thái trong database
 const MAU_TRANG_THAI = {
   CHO_XU_LY: '#eab308',
   DA_LIEN_HE: '#3b82f6',
+  DA_DUYET: '#14b8a6',
   CAN_BO_SUNG: '#f97316',
-  DA_DUYET: '#22c55e',
-  HOAN_TAT: '#a855f7',
+  HOAN_TAT: '#22c55e',
   TU_CHOI: '#ef4444',
-  DA_HUY: '#9ca3af',
+  DA_HUY: '#94a3b8',
 };
 
 const MAU_GOI = [
@@ -38,41 +35,37 @@ const MAU_GOI = [
   '#22c55e', '#eab308', '#ef4444', '#6366f1', '#14b8a6',
 ];
 
-// Chỉ tính các yêu cầu có ngày tạo nằm trong khoảng đã chọn (không chọn thì tính tất cả)
-const layThongKe = (tu = '', den = '') =>
-  tinhThongKe(docYeuCau().filter((y) => trongKhoang(y, tu, den)), docTatCa(), layDanhSachNhanVien());
-
-const hienDiem = ({ diem, soLuot }) => (soLuot ? `${diem.toFixed(1)} ★ (${soLuot} lượt)` : 'Chưa có');
-
 export default function DashboardPage() {
   const [ngayLoc, setNgayLoc] = useState({ tu: '', den: '' });
-  const [stats, setStats] = useState(() => layThongKe());
+  const [stats, setStats] = useState(null);
+  const [loi, setLoi] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!localStorage.getItem('adminToken')) {
-      navigate('/admin/login');
-      return;
-    }
-    // Tự cập nhật khi có thay đổi
-    const capNhat = () => {
-      const moi = layThongKe(ngayLoc.tu, ngayLoc.den);
-      setStats((cu) => (JSON.stringify(cu) === JSON.stringify(moi) ? cu : moi));
-    };
-    capNhat();
-    window.addEventListener('storage', capNhat);
-    const duPhong = setInterval(capNhat, 3000);
-    return () => {
-      window.removeEventListener('storage', capNhat);
-      clearInterval(duPhong);
-    };
-  }, [navigate, ngayLoc.tu, ngayLoc.den]);
+    if (!layToken() || layUser()?.role !== 'admin') navigate('/admin/login');
+  }, [navigate]);
+
+  // Số liệu do máy chủ tính bằng truy vấn GROUP BY trên MySQL (API /stats), làm mới mỗi 10 giây
+  useEffect(() => {
+    let huy = false;
+    const qs = new URLSearchParams(Object.entries({ tu: ngayLoc.tu, den: ngayLoc.den }).filter(([, v]) => v)).toString();
+    const tai = () => goiApi(`/stats${qs ? `?${qs}` : ''}`)
+      .then((d) => { if (!huy) { setStats(d); setLoi(''); } })
+      .catch((e) => { if (!huy) setLoi(e.message); });
+    tai();
+    const hen = setInterval(tai, 10000);
+    return () => { huy = true; clearInterval(hen); };
+  }, [ngayLoc.tu, ngayLoc.den]);
+
+  if (!stats) {
+    return <AdminLayout><div className="p-8 text-center">{loi || 'Đang tải dữ liệu...'}</div></AdminLayout>;
+  }
 
   const the = [
     { nhan: 'Tổng yêu cầu', giaTri: stats.tong, mau: 'border-vnpt-blue', to: '/admin/quan-ly-yeu-cau' },
     { nhan: 'Đơn chưa phân công', giaTri: stats.chuaPhanCong, mau: 'border-yellow-500', to: '/admin/quan-ly-yeu-cau' },
     { nhan: 'Chat chờ nhân viên', giaTri: stats.chatCho, mau: 'border-red-500', to: '/admin/quan-ly-tu-van' },
-    { nhan: 'Đánh giá trung bình', giaTri: stats.danhGia.soLuot ? `${stats.danhGia.diem.toFixed(1)} ★` : '—', mau: 'border-green-500', phu: `${stats.danhGia.soLuot} lượt đánh giá` },
+    { nhan: 'Đã hoàn tất', giaTri: stats.demTrangThai.HOAN_TAT || 0, mau: 'border-green-500' },
   ];
 
   const barChartData = {
@@ -108,7 +101,6 @@ export default function DashboardPage() {
         {(ngayLoc.tu || ngayLoc.den) && (
           <p className="text-xs text-gray-500 mt-2">
             Đang thống kê các yêu cầu tạo {ngayLoc.tu ? `từ ${ngayLoc.tu.split('-').reverse().join('/')}` : ''}{ngayLoc.den ? ` đến ${ngayLoc.den.split('-').reverse().join('/')}` : ''}.
-            Ô "Chat chờ nhân viên" luôn là số hiện tại.
           </p>
         )}
       </div>
@@ -164,13 +156,29 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Số yêu cầu theo ngày (GROUP BY DATE(created_at)) */}
+      <div className="bg-white p-6 rounded-2xl shadow-soft mb-8">
+        <h2 className="text-lg font-bold text-gray-700 mb-4">Số yêu cầu theo ngày</h2>
+        {stats.theoNgay.length === 0 ? (
+          <p className="text-center text-gray-400">Chưa có dữ liệu</p>
+        ) : (
+          <Bar
+            data={{
+              labels: stats.theoNgay.map((d) => d.ngay.split('-').reverse().join('/')),
+              datasets: [{ label: 'Yêu cầu', data: stats.theoNgay.map((d) => d.so), backgroundColor: '#005baa', borderRadius: 6 }],
+            }}
+            options={{ responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }}
+          />
+        )}
+      </div>
+
       {/* Hiệu quả nhân viên */}
       <div className="bg-white p-6 rounded-2xl shadow-soft overflow-x-auto">
         <h2 className="text-lg font-bold text-gray-700 mb-4">Thống kê theo Nhân viên</h2>
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="bg-gray-50 text-gray-500">
-              {['Nhân viên', 'Đang xử lý', 'Hoàn tất', 'Từ chối', 'Đánh giá'].map((c) => <th key={c} className="p-3">{c}</th>)}
+              {['Nhân viên', 'Đang xử lý', 'Hoàn tất', 'Từ chối'].map((c) => <th key={c} className="p-3">{c}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -180,7 +188,6 @@ export default function DashboardPage() {
                 <td className="p-3">{nv.dangXuLy}</td>
                 <td className="p-3">{nv.hoanTat}</td>
                 <td className="p-3">{nv.tuChoi}</td>
-                <td className="p-3">{hienDiem(nv.danhGia)}</td>
               </tr>
             ))}
           </tbody>

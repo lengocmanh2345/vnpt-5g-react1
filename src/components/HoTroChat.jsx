@@ -1,23 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { layNguoiDung, themTinNhan, danhDauKhachDaXem } from '../utils/chatStorage';
+import { layNguoiDung, docHoiThoai, themTinNhan, danhDauKhachDaXem, theoDoiThayDoi } from '../utils/chatStorage';
 
-// Khung chat lớn cho khách đã đăng nhập: chat 1:1 với nhân viên, không dùng AI
-export default function HoTroChat({ tinNhan, onClose }) {
+// Khung chat cho khách đã đăng nhập: chat 1:1 với nhân viên (dữ liệu lưu trong MySQL)
+export default function HoTroChat({ onClose }) {
   const [noiDung, setNoiDung] = useState('');
+  const [tinNhan, setTinNhan] = useState([]);
   const chatEndRef = useRef(null);
   const nguoiDung = layNguoiDung();
   const tinCuoi = tinNhan.at(-1);
 
-  // Đang mở khung chat thì tin của nhân viên được tính là đã xem
   useEffect(() => {
-    const daXem = () => {
+    const dongBo = () => {
+      const ds = docHoiThoai(nguoiDung.maChat);
+      setTinNhan((cu) => (JSON.stringify(cu) === JSON.stringify(ds) ? cu : ds));
+      // Đang mở khung chat thì tin của nhân viên được tính là đã xem
       if (document.visibilityState === 'visible') danhDauKhachDaXem(nguoiDung.maChat);
     };
-    daXem();
-    document.addEventListener('visibilitychange', daXem);
-    return () => document.removeEventListener('visibilitychange', daXem);
-  }, [nguoiDung.maChat, tinNhan]);
+    dongBo();
+    return theoDoiThayDoi(dongBo);
+  }, [nguoiDung.maChat]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -41,12 +43,10 @@ export default function HoTroChat({ tinNhan, onClose }) {
       noiDung: noiDung.trim(),
       trangThai: 'MOI',
       daDoc: false,
-      phanHoi: '',
     });
     setNoiDung('');
   };
 
-  // Đưa ra document.body vì Header có backdrop-blur, sẽ làm lệch lớp "fixed"
   return createPortal(
     <div className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center p-2 md:p-6">
       <div role="dialog" aria-modal="true" aria-label="Hỗ trợ trực tuyến"
@@ -60,26 +60,23 @@ export default function HoTroChat({ tinNhan, onClose }) {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 bg-gray-50 flex flex-col gap-4">
-          {tinNhan.length === 0 && (
-            <p className="m-auto text-center text-gray-500">
-              Xin chào {nguoiDung.hoTen}! Hãy gửi câu hỏi, nhân viên tư vấn sẽ trả lời bạn.
-            </p>
-          )}
-          {tinNhan.map((chat) => {
-            const laKhach = chat.loai === 'khach';
-            return (
-              <div key={chat.id} className={`flex flex-col max-w-[80%] ${laKhach ? 'self-end items-end' : 'self-start items-start'}`}>
-                <span className="text-xs text-gray-400 mb-1">{laKhach ? 'Bạn' : chat.hoTen} • {chat.ngayTao}</span>
-                <div className={`p-3 rounded-2xl whitespace-pre-wrap break-words shadow-sm ${
-                  laKhach ? 'bg-vnpt-blue text-white rounded-tr-none' : 'bg-white text-gray-800 border border-gray-100 rounded-tl-none'
-                }`}>
-                  {chat.noiDung}
+          {tinNhan.length === 0 ? (
+            <p className="m-auto text-center text-gray-500">Xin chào {nguoiDung.hoTen}! Hãy gửi câu hỏi, nhân viên tư vấn sẽ trả lời bạn.</p>
+          ) : (
+            tinNhan.map((chat) => {
+              const laKhach = chat.loai === 'khach';
+              return (
+                <div key={chat.id} className={`flex flex-col max-w-[80%] ${laKhach ? 'self-end items-end' : 'self-start items-start'}`}>
+                  <span className="text-xs text-gray-400 mb-1">{laKhach ? 'Bạn' : 'Nhân viên'} • {chat.ngayTao}</span>
+                  <div className={`p-3 rounded-2xl whitespace-pre-wrap break-words shadow-sm ${laKhach ? 'bg-vnpt-blue text-white rounded-tr-none' : 'bg-white text-gray-800 border border-gray-100 rounded-tl-none'}`}>
+                    {chat.noiDung}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
           {tinCuoi?.loai === 'khach' && (
-            <p className="text-center text-xs text-gray-400">Đang chờ nhân viên trả lời...</p>
+            <p className="self-end text-xs text-gray-400 -mt-2">Đã gửi • nhân viên sẽ phản hồi sớm</p>
           )}
           <div ref={chatEndRef} />
         </div>
@@ -87,7 +84,7 @@ export default function HoTroChat({ tinNhan, onClose }) {
         <form onSubmit={gui} className="p-4 border-t flex gap-3 shrink-0">
           <input autoFocus value={noiDung} onChange={(e) => setNoiDung(e.target.value)} placeholder="Nhập tin nhắn..."
             className="flex-1 min-w-0 px-4 py-3 bg-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-vnpt-blue" />
-          <button type="submit" className="bg-vnpt-blue text-white px-6 py-3 rounded-xl font-bold hover:bg-vnpt-darkBlue">Gửi ➤</button>
+          <button type="submit" disabled={!noiDung.trim()} className="bg-vnpt-blue text-white px-6 py-3 rounded-xl font-bold hover:bg-vnpt-darkBlue disabled:opacity-50">Gửi ➤</button>
         </form>
       </div>
     </div>,
