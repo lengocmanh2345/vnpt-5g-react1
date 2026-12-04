@@ -4,6 +4,23 @@
 // mọi dữ liệu nghiệp vụ đều nằm trong MySQL và được backend kiểm tra quyền.
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
 
+// Khi backend được mở ra Internet qua ngrok (gói miễn phí), ngrok chèn một trang cảnh báo
+// trước mọi request trừ khi request có header 'ngrok-skip-browser-warning'.
+// Hàm này gắn header đó cho MỌI lời gọi tới API_URL (kể cả các trang dùng fetch trực tiếp).
+// Chạy ở máy (localhost) thì không làm gì.
+export const ganHeaderNgrok = () => {
+  if (!/ngrok/i.test(API_URL) || window.__daGanNgrok) return;
+  window.__daGanNgrok = true;
+  const fetchGoc = window.fetch.bind(window);
+  window.fetch = (dichDen, tuyChon = {}) => {
+    const url = typeof dichDen === 'string' ? dichDen : dichDen?.url || '';
+    if (!url.startsWith(API_URL)) return fetchGoc(dichDen, tuyChon);
+    const headers = new Headers(tuyChon.headers || {});
+    headers.set('ngrok-skip-browser-warning', '1');
+    return fetchGoc(dichDen, { ...tuyChon, headers });
+  };
+};
+
 export const layToken = () => localStorage.getItem('token');
 
 export const layUser = () => {

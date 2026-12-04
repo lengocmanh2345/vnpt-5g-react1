@@ -89,6 +89,27 @@ bash database/restore.sh database/backups/<file>.sql
 
 Windows: `database\backup.bat` và `database\restore.bat <file>` (sửa `MYSQL_BIN` nếu không dùng XAMPP).
 
+## Đưa lên Internet (Vercel + ngrok)
+
+Frontend đặt trên Vercel; backend và MySQL vẫn chạy trên máy cá nhân, được mở ra Internet qua ngrok.
+Link Vercel chỉ dùng được khi máy đang bật, đang chạy backend và ngrok.
+
+```
+Trình duyệt ──► Vercel (frontend tĩnh) ──gọi API──► https://<dev-domain>.ngrok-free.dev ──► máy cá nhân: Express :5000 ──► MySQL
+```
+
+1. Tạo tài khoản ngrok, lấy **dev domain** (Gateway → Domains) và **authtoken**.
+2. Cài và đăng nhập ngrok: `winget install ngrok.ngrok` rồi `ngrok config add-authtoken <token>`.
+3. Trong `vnpt-5g-backend/.env`, thêm địa chỉ Vercel vào `CORS_ORIGINS`:
+   `CORS_ORIGINS=http://localhost:5173,https://<ten-du-an>.vercel.app`
+4. Chạy backend (`npm start`), rồi ở terminal khác: `ngrok http 5000`.
+5. Trên Vercel → Settings → Environment Variables: `VITE_API_URL = https://<dev-domain>.ngrok-free.dev/api` → Redeploy.
+
+Ghi chú kỹ thuật:
+- Gói ngrok miễn phí chèn trang cảnh báo trước mỗi request; `src/utils/api.js` (`ganHeaderNgrok`) tự gắn header `ngrok-skip-browser-warning` cho các lời gọi API.
+- `vercel.json` chuyển mọi đường dẫn về `index.html` để React Router xử lý (tải lại `/admin/dashboard` không bị 404).
+- Chỉ cổng 5000 (API) được mở ra ngoài; MySQL (3306) không bao giờ lộ ra Internet.
+
 ## Trợ lý AI (không bắt buộc)
 
 Đặt `GEMINI_API_KEY` trong `vnpt-5g-backend/.env`. Khóa chỉ nằm ở máy chủ; trình duyệt không bao giờ nhận được.
