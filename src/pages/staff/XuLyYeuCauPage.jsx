@@ -88,12 +88,13 @@ export default function XuLyYeuCauPage() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <div className="h-[100dvh] flex flex-col bg-gray-50">
       <TieuDeNhanVien tieuDe="Xử lý yêu cầu dịch vụ" tenNhanVien={nhanVien.hoTen} chuyenDen={{ to: '/tu-van', nhan: 'Chat tư vấn', icon: <IconChat />, soMoi: tinChatMoi }} onDangXuat={dangXuat} />
       <SoLieuNhanVien soLieu={soLieu} />
 
       <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-        <aside className="md:w-1/3 h-2/5 md:h-auto flex flex-col bg-white border-r">
+        {/* Điện thoại: chỉ hiện một cột – danh sách đơn hoặc chi tiết đơn đang chọn */}
+        <aside className={`${yc ? 'hidden md:flex' : 'flex'} md:w-1/3 flex-1 md:flex-none min-h-0 flex-col bg-white border-r`}>
           <h2 className="p-4 border-b font-bold text-gray-800">Đơn của tôi ({hienThi.length})</h2>
           <div className="px-4 py-3 border-b bg-gray-50">
             <BoLocNgay tu={ngayLoc.tu} den={ngayLoc.den} onChange={setNgayLoc} />
@@ -125,7 +126,12 @@ export default function XuLyYeuCauPage() {
           </div>
         </aside>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6">
+        <main className={`${yc ? 'block' : 'hidden md:block'} flex-1 min-h-0 overflow-y-auto p-4 md:p-6`}>
+          {yc && (
+            <button type="button" onClick={() => chon(null)} className="md:hidden mb-3 inline-flex items-center gap-1 text-sm font-bold text-vnpt-blue">
+              ‹ Danh sách đơn
+            </button>
+          )}
           {thongBao && <p role="status" className="mb-4 p-3 rounded-xl bg-blue-50 text-vnpt-blue text-sm font-bold">{thongBao}</p>}
           {!yc ? (
             <p className="text-center text-gray-400 mt-10">Chọn một yêu cầu để xem chi tiết.</p>

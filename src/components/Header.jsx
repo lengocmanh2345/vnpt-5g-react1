@@ -33,11 +33,30 @@ export default function Header() {
     <span className="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] leading-none px-1.5 py-1 rounded-full">{soTinMoi}</span>
   );
 
+  // Thanh dưới cần chừa chỗ ở cuối trang để không che nội dung
+  useEffect(() => {
+    document.body.classList.add('co-thanh-duoi');
+    return () => document.body.classList.remove('co-thanh-duoi');
+  }, []);
+
+  const MUC_DUOI = [
+    { to: '/', icon: '🏠', ten: 'Trang chủ' },
+    { to: '/goi-cuoc', icon: '📶', ten: 'Gói cước' },
+    ...(customerPhone ? [
+      { to: '/dich-vu-cua-toi', icon: '📱', ten: 'Dịch vụ' },
+      { hoTro: true, icon: '💬', ten: 'Hỗ trợ' },
+      { to: '/lich-su-don-hang', icon: '👤', ten: 'Tài khoản', cungNhom: ['/thong-tin-ca-nhan'] },
+    ] : [
+      { to: '/khach-hang/dang-nhap', icon: '👤', ten: 'Đăng nhập' },
+    ]),
+  ];
+
   return (
+    <>
     <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-gray-100 shadow-sm">
-      <div className="container mx-auto px-6 py-4 flex justify-between items-center">
+      <div className="container mx-auto px-4 md:px-6 py-3 md:py-4 flex justify-between items-center">
         
-        <Link to="/" className="text-3xl font-extrabold tracking-tighter text-gradient hover:opacity-80 transition-opacity">
+        <Link to="/" className="text-2xl md:text-3xl font-extrabold tracking-tighter text-gradient hover:opacity-80 transition-opacity">
           VNPT<span className="text-vnpt-orange">5G</span>
         </Link>
         
@@ -66,15 +85,9 @@ export default function Header() {
         </nav>
         
         <div className="flex items-center gap-4">
-          {customerPhone && (
-            <button type="button" onClick={() => setMoHoTro(true)} className="md:hidden relative font-bold text-vnpt-blue">
-              Hỗ Trợ
-              {huyHieu}
-            </button>
-          )}
           {customerPhone && <ChuongThongBao key={customerPhone} />}
           {customerPhone ? (
-            <Link to="/lich-su-don-hang" className="flex items-center gap-2 p-1 md:pr-4 rounded-full border border-blue-200 bg-white text-vnpt-blue font-bold hover:border-vnpt-orange hover:text-vnpt-orange hover:shadow-sm transition-all">
+            <Link to="/lich-su-don-hang" className="hidden md:flex items-center gap-2 p-1 md:pr-4 rounded-full border border-blue-200 bg-white text-vnpt-blue font-bold hover:border-vnpt-orange hover:text-vnpt-orange hover:shadow-sm transition-all">
               <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center text-lg">
                 👤
               </div>
@@ -91,7 +104,36 @@ export default function Header() {
         </div>
 
       </div>
-      {customerPhone && moHoTro && <HoTroChat onClose={dongHoTro} />}
     </header>
+    {/* Đặt ngoài <header>: header có backdrop-blur nên khung fixed bên trong sẽ bị bó theo header */}
+    {customerPhone && moHoTro && <HoTroChat onClose={dongHoTro} />}
+
+    <nav aria-label="Điều hướng chính" className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]">
+      <ul className="flex">
+        {MUC_DUOI.map((m) => {
+          const dangO = m.hoTro ? moHoTro : (isActive(m.to) || (m.cungNhom || []).includes(location.pathname));
+          const noiDung = (
+            <>
+              <span className="relative text-xl leading-none">
+                {m.icon}
+                {m.hoTro && soTinMoi > 0 && !moHoTro && (
+                  <span className="absolute -top-1 -right-2 bg-red-500 text-white text-[10px] leading-none px-1 py-0.5 rounded-full">{soTinMoi}</span>
+                )}
+              </span>
+              <span className="text-[11px] mt-1">{m.ten}</span>
+            </>
+          );
+          const lop = `w-full flex flex-col items-center py-2 font-semibold ${dangO ? 'text-vnpt-blue' : 'text-gray-500'}`;
+          return (
+            <li key={m.ten} className="flex-1">
+              {m.hoTro
+                ? <button type="button" onClick={() => setMoHoTro(true)} className={lop} aria-current={dangO ? 'page' : undefined}>{noiDung}</button>
+                : <Link to={m.to} className={lop} aria-current={dangO ? 'page' : undefined}>{noiDung}</Link>}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+    </>
   );
 }

@@ -98,9 +98,9 @@ export default function QuanLyKhachHangPage() {
     <AdminLayout>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">Quản Lý Khách Hàng</h1>
-        <span className="bg-blue-100 text-vnpt-blue font-bold px-4 py-2 rounded-xl">
+      <div className="flex flex-wrap gap-2 justify-between items-center mb-4 md:mb-6">
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Quản Lý Khách Hàng</h1>
+        <span className="bg-blue-100 text-vnpt-blue font-bold px-3 md:px-4 py-1.5 md:py-2 rounded-xl text-sm md:text-base">
           Hiển thị: {hienThi.length}/{khachHang.length} khách hàng
         </span>
       </div>
@@ -108,7 +108,7 @@ export default function QuanLyKhachHangPage() {
       <div className="flex flex-wrap gap-3 mb-3">
         <input type="search" value={tuKhoa} onChange={(e) => setTuKhoa(e.target.value)}
           placeholder="Tìm tên, SĐT, địa chỉ..." aria-label="Tìm khách hàng"
-          className="px-4 py-2 border rounded-lg bg-white w-72 outline-none focus:ring-2 focus:ring-vnpt-blue" />
+          className="px-4 py-2 border rounded-lg bg-white w-full md:w-72 outline-none focus:ring-2 focus:ring-vnpt-blue" />
         <select value={locNhom} onChange={(e) => setLocNhom(e.target.value)} aria-label="Lọc khách hàng"
           className="px-4 py-2 border rounded-lg bg-white outline-none focus:ring-2 focus:ring-vnpt-blue">
           <option value="ALL">Tất cả khách hàng</option>
@@ -124,7 +124,30 @@ export default function QuanLyKhachHangPage() {
       </div>
 
       <div className="bg-white rounded-2xl shadow-soft overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        {/* Điện thoại: danh sách dạng thẻ */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {hienThi.length === 0 && <li className="text-center p-8 text-gray-400">Không tìm thấy khách hàng.</li>}
+          {phanTrang.dsTrang.map((kh) => (
+            <li key={kh.sdt} className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 shrink-0 rounded-full bg-blue-50 text-vnpt-blue flex items-center justify-center font-bold">{(kh.hoTen || '?').charAt(0)}</div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-gray-800 truncate">{kh.hoTen}</p>
+                  <a href={`tel:${kh.sdt}`} className="text-sm font-semibold text-vnpt-blue">{kh.sdt}</a>
+                </div>
+                <span className={`px-2 py-1 rounded-full text-xs font-bold whitespace-nowrap ${NHOM[kh.nhom].color}`}>{NHOM[kh.nhom].text}</span>
+              </div>
+              <p className="text-sm text-gray-600 mt-2">📶 {kh.goiDangDung.join(', ') || <span className="text-gray-400">Chưa có gói</span>}</p>
+              {kh.diaChi && <p className="text-xs text-gray-500 mt-1 truncate">📍 {kh.diaChi}</p>}
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => setSdtChon(kh.sdt)} className="flex-1 h-9 rounded-full bg-vnpt-blue text-white text-xs font-bold">Chi tiết</button>
+                <a href={`tel:${kh.sdt}`} title="Gọi điện" className="w-9 h-9 rounded-full bg-green-50 text-green-600 flex items-center justify-center">📞</a>
+                <a href={`https://zalo.me/${kh.sdt}`} target="_blank" rel="noreferrer" title="Nhắn Zalo" className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">Zalo</a>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden md:table w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-50 text-gray-500 text-sm">
               <th className="p-4 font-semibold">Khách hàng</th>

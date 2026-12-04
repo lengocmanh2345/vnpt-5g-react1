@@ -48,7 +48,7 @@ export default function TuVanWidget() {
   if (nguoiDung.loaiKhach === 'THANH_VIEN') return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="noi-tren-thanh-duoi fixed bottom-6 right-4 md:right-6 z-50">
       <button onClick={() => setIsOpen(!isOpen)}
         className="relative bg-vnpt-orange text-white w-16 h-16 rounded-full shadow-[0_0_20px_rgba(243,112,33,0.5)] flex items-center justify-center text-3xl hover:scale-110 transition-transform animate-bounce">
         💬
@@ -58,7 +58,7 @@ export default function TuVanWidget() {
       </button>
 
       {isOpen && (
-        <div className="absolute bottom-20 right-0 w-[350px] bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col h-[500px]">
+        <div className="absolute bottom-20 right-0 w-[350px] max-w-[calc(100vw-2rem)] bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col h-[500px]">
           <div className="bg-gradient-to-r from-vnpt-blue to-vnpt-cyan p-4 text-white flex justify-between items-center shrink-0">
             <div>
               <h3 className="font-bold text-lg">Tư vấn VNPT</h3>

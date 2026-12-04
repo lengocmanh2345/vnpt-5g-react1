@@ -94,9 +94,7 @@ export default function DashboardPage() {
 
   return (
     <AdminLayout>
-      <h1 className="text-3xl font-bold text-gray-800 mb-4">Tổng Quan Hệ Thống</h1>
-
-      <div className="mb-8">
+      <div className="mb-6 md:mb-8">
         <BoLocNgay tu={ngayLoc.tu} den={ngayLoc.den} onChange={setNgayLoc} />
         {(ngayLoc.tu || ngayLoc.den) && (
           <p className="text-xs text-gray-500 mt-2">
@@ -106,16 +104,16 @@ export default function DashboardPage() {
       </div>
 
       {/* Thẻ thống kê */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6 mb-6 md:mb-8">
         {the.map((t) => {
           const noiDung = (
             <>
-              <p className="text-gray-500 font-medium mb-1">{t.nhan}</p>
-              <p className="text-4xl font-extrabold text-gray-800">{t.giaTri}</p>
+              <p className="text-gray-500 text-sm md:text-base font-medium mb-1">{t.nhan}</p>
+              <p className="text-3xl md:text-4xl font-extrabold text-gray-800">{t.giaTri}</p>
               {t.phu && <p className="text-xs text-gray-400 mt-1">{t.phu}</p>}
             </>
           );
-          const lop = `bg-white p-6 rounded-2xl shadow-soft border-l-4 ${t.mau}`;
+          const lop = `bg-white p-4 md:p-6 rounded-2xl shadow-soft border-l-4 ${t.mau}`;
           return t.to
             ? <Link key={t.nhan} to={t.to} className={`${lop} hover:shadow-md`}>{noiDung}</Link>
             : <div key={t.nhan} className={lop}>{noiDung}</div>;

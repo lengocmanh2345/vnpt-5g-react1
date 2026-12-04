@@ -77,14 +77,14 @@ export default function QuanLyYeuCauPage() {
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
       <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
-        <h1 className="text-3xl font-bold text-gray-800">Quản Lý Yêu Cầu</h1>
-        <div className="flex flex-wrap gap-2">
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Quản Lý Yêu Cầu</h1>
+        <div className="flex flex-wrap gap-2 w-full md:w-auto">
           <input
             type="search"
             value={tuKhoa}
             onChange={(e) => setTuKhoa(e.target.value)}
             placeholder="Tìm mã đơn, SĐT, tên..."
-            className="px-4 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-vnpt-blue bg-white w-64"
+            className="px-4 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-vnpt-blue bg-white w-full md:w-64"
           />
           <select className="px-4 py-2 border rounded-lg bg-white" value={filterLoai} onChange={(e) => setFilterLoai(e.target.value)}>
             <option value="ALL">Tất cả loại yêu cầu</option>
@@ -114,7 +114,28 @@ export default function QuanLyYeuCauPage() {
       )}
 
       <div className="bg-white rounded-2xl shadow-soft overflow-hidden">
-        <table className="w-full text-left border-collapse">
+        {/* Điện thoại: danh sách dạng thẻ */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {filteredData.length === 0 && <li className="text-center p-8 text-gray-400">Không có dữ liệu</li>}
+          {phanTrang.dsTrang.map((yc) => {
+            const info = getTrangThaiInfo(yc.trangThai, yc.loaiYeuCau);
+            return (
+              <li key={yc.id}>
+                <button type="button" onClick={() => setIdChon(yc.id)} className="w-full text-left p-4 active:bg-gray-50">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="text-vnpt-blue">{yc.maYeuCau}</strong>
+                    <span className={`px-2 py-1 rounded-full text-xs font-bold ${info.color}`}>{info.text}</span>
+                  </div>
+                  <p className="font-medium text-gray-800 mt-1">{yc.hoTen} <span className="text-xs text-gray-500 font-normal">· {yc.sdt}</span></p>
+                  <div className="flex flex-wrap items-center gap-2 mt-1 text-sm text-gray-600"><NhanLoai yc={yc} /> {yc.tenGoi}</div>
+                  <p className="text-xs mt-1 text-gray-500">{yc.phanCong ? `Xử lý: ${yc.phanCong.hoTen}` : <span className="text-orange-600 font-semibold">Chưa phân công</span>} · {yc.ngayTao}</p>
+                  {layCanhBao(yc) && <p className="mt-1 text-xs font-bold text-red-600">⏰ {layCanhBao(yc)}</p>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <table className="hidden md:table w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-50 text-gray-500 text-sm">
               <th className="p-4 font-semibold">Mã YC</th>
@@ -164,13 +185,13 @@ export default function QuanLyYeuCauPage() {
       </div>
 
       {selectedYC && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-2 md:p-4">
           <div className="bg-white rounded-3xl w-full max-w-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="flex justify-between items-center p-6 border-b bg-gray-50">
               <h2 className="text-xl font-bold text-gray-800">Chi tiết Yêu cầu: <span className="text-vnpt-blue">{selectedYC.maYeuCau}</span></h2>
               <button onClick={() => setIdChon(null)} className="text-gray-400 hover:text-red-500 text-3xl font-bold leading-none">&times;</button>
             </div>
-            <div className="p-6 overflow-y-auto flex-1 flex flex-col md:flex-row gap-8">
+            <div className="p-4 md:p-6 overflow-y-auto flex-1 flex flex-col md:flex-row gap-6 md:gap-8">
               <div className="w-full md:w-1/2 space-y-4">
                 <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100">
                   <h3 className="font-bold text-vnpt-blue mb-3 border-b border-blue-200 pb-2">Thông tin khách hàng</h3>

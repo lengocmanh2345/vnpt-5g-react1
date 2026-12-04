@@ -90,8 +90,8 @@ export default function QuanLyTuVanPage() {
   return (
     <AdminLayout>
       <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
-        <h1 className="text-3xl font-bold text-gray-800">Quản Lý Tư Vấn</h1>
-        <span className="bg-blue-100 text-vnpt-blue font-bold px-4 py-2 rounded-xl">
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Quản Lý Tư Vấn</h1>
+        <span className="bg-blue-100 text-vnpt-blue font-bold px-3 md:px-4 py-1.5 md:py-2 rounded-xl text-sm md:text-base">
           {danhSachKhach.length} cuộc trò chuyện
         </span>
       </div>
@@ -103,8 +103,9 @@ export default function QuanLyTuVanPage() {
         )}
       </div>
 
-      <div className="h-[calc(100vh-260px)] min-h-[420px] flex bg-white rounded-2xl shadow-soft overflow-hidden">
-        <div className="w-1/3 border-r border-gray-100 flex flex-col bg-gray-50">
+      <div className="h-[calc(100dvh-220px)] md:h-[calc(100vh-260px)] min-h-[420px] flex bg-white rounded-2xl shadow-soft overflow-hidden">
+        {/* Điện thoại: chỉ hiện một cột – danh sách, hoặc cuộc trò chuyện đang mở */}
+        <div className={`${khachDangChon ? 'hidden md:flex' : 'flex'} w-full md:w-1/3 border-r border-gray-100 flex-col bg-gray-50`}>
           <div className="p-4 border-b bg-white">
             <div className="flex gap-2">
               {CAC_TAB.map((t) => {
@@ -161,15 +162,17 @@ export default function QuanLyTuVanPage() {
           </div>
         </div>
 
-        <div className="w-2/3 flex flex-col bg-white">
+        <div className={`${khachDangChon ? 'flex' : 'hidden md:flex'} w-full md:w-2/3 flex-col bg-white`}>
           {khachDangChon ? (
             <>
               <div className="p-4 border-b bg-white shadow-sm z-10">
-                <div className="flex justify-between items-center mb-3">
-                  <h2 className="font-bold text-lg text-gray-800">{khachDangChon.hoTen}</h2>
+                <div className="flex justify-between items-center gap-2 mb-3">
+                  <button type="button" onClick={() => setSelectedKhach(null)} aria-label="Quay lại danh sách"
+                    className="md:hidden -ml-2 w-9 h-9 shrink-0 rounded-full text-xl text-gray-600 hover:bg-gray-100">‹</button>
+                  <h2 className="font-bold text-lg text-gray-800 truncate flex-1">{khachDangChon.hoTen}</h2>
                   <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-xs font-bold">👁️ Chỉ xem</span>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-700">
+                <dl className="grid grid-cols-2 gap-x-3 md:gap-x-4 gap-y-1 text-xs md:text-sm text-gray-700">
                   {[
                     ['Loại khách', laGuest(selectedKhach) ? 'Guest (ẩn danh)' : 'Khách hàng đã đăng nhập'],
                     [laGuest(selectedKhach) ? 'Mã Guest' : 'Số điện thoại', selectedKhach],

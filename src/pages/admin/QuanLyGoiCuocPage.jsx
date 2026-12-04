@@ -144,18 +144,37 @@ export default function QuanLyGoiCuocPage() {
     <AdminLayout>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold text-gray-800">Quản Lý Gói Cước</h1>
+      <div className="flex flex-wrap gap-2 justify-between items-center mb-4 md:mb-8">
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Quản Lý Gói Cước</h1>
         <button 
           onClick={() => setIsModalOpen(true)}
-          className="bg-vnpt-blue text-white px-6 py-2 rounded-xl font-bold hover:bg-vnpt-darkBlue transition-colors shadow-md"
+          className="bg-vnpt-blue text-white px-4 md:px-6 py-2 rounded-xl font-bold hover:bg-vnpt-darkBlue transition-colors shadow-md"
         >
           + Thêm Gói Mới
         </button>
       </div>
 
       <div className="bg-white rounded-2xl shadow-soft overflow-hidden">
-        <table className="w-full text-left border-collapse">
+        {/* Điện thoại: danh sách dạng thẻ */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {goiCuoc.map((goi) => (
+            <li key={goi.id} className="p-4">
+              <div className="flex justify-between items-start gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-gray-800">{goi.tenGoi} <span className="text-xs text-gray-400 font-normal">#{goi.id}</span></p>
+                  <p className="font-semibold text-vnpt-orange">{goi.gia.toLocaleString('vi-VN')}đ<span className="text-xs text-gray-400 font-normal">/tháng</span></p>
+                </div>
+                <span className="px-2 py-1 bg-gray-100 rounded-full text-xs font-bold text-gray-600 whitespace-nowrap">{goi.loaiKhach === 'CA_NHAN' ? 'Cá nhân' : 'Tổ chức'}</span>
+              </div>
+              <p className="text-sm text-gray-600 mt-1">⚡ {goi.tocDo} · 💾 {goi.data}</p>
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => moSua(goi)} className="flex-1 h-9 rounded-xl bg-blue-50 text-vnpt-blue text-sm font-bold">Sửa</button>
+                <button onClick={() => handleXoa(goi.id)} className="flex-1 h-9 rounded-xl bg-red-50 text-red-600 text-sm font-bold">Xóa</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden md:table w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-50 text-gray-500 text-sm">
               <th className="p-4 font-semibold">Mã Gói (ID)</th>
@@ -192,7 +211,7 @@ export default function QuanLyGoiCuocPage() {
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl">
+          <div className="bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-2xl font-bold text-gray-800 mb-6">{idDangSua === null ? 'Thêm Gói Cước Mới' : 'Sửa Gói Cước'}</h2>
             
             <form onSubmit={handleLuu} className="space-y-4">

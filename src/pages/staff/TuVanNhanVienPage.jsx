@@ -268,7 +268,7 @@ export default function TuVanNhanVienPage() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-slate-50 text-slate-800">
+    <div className="h-[100dvh] flex flex-col bg-slate-50 text-slate-800">
       <TieuDeNhanVien
         tieuDe="Tư vấn trực tuyến VNPT"
         tenNhanVien={tenNhanVien}
@@ -277,8 +277,8 @@ export default function TuVanNhanVienPage() {
       />
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Cột danh sách hội thoại */}
-        <aside className="w-1/3 min-w-[280px] max-w-sm border-r border-slate-200 flex flex-col bg-white">
+        {/* Cột danh sách hội thoại. Điện thoại: chỉ hiện một cột – danh sách hoặc cuộc trò chuyện đang mở */}
+        <aside className={`${khachDangChon ? 'hidden md:flex' : 'flex'} w-full md:w-1/3 md:min-w-[280px] md:max-w-sm border-r border-slate-200 flex-col bg-white`}>
           <div className="p-4 pb-3 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">Đoạn chat</h2>
@@ -403,11 +403,13 @@ export default function TuVanNhanVienPage() {
         </aside>
 
         {/* Khu vực hội thoại */}
-        <main className="flex-1 min-w-0 flex flex-col bg-white">
+        <main className={`${khachDangChon ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 flex-col bg-white`}>
           {khachDangChon ? (
             <>
-              <div className="px-5 py-3 border-b border-slate-200 flex justify-between items-center gap-3 bg-white">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="px-3 md:px-5 py-3 border-b border-slate-200 flex justify-between items-center gap-2 md:gap-3 bg-white">
+                <div className="flex items-center gap-2 md:gap-3 min-w-0">
+                  <button type="button" onClick={() => setSelectedKhach(null)} aria-label="Quay lại danh sách"
+                    className="md:hidden w-8 h-8 -ml-1 shrink-0 rounded-full text-2xl leading-none text-slate-600 hover:bg-slate-100">‹</button>
                   <AnhDaiDien khach={khachDangChon} co="w-10 h-10" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 min-w-0">

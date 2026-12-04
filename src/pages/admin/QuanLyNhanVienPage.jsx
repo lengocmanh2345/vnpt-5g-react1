@@ -106,13 +106,33 @@ export default function QuanLyNhanVienPage() {
     <AdminLayout>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold text-gray-800">Quản Lý Nhân Viên</h1>
-        <button onClick={moThem} className="bg-vnpt-blue text-white px-6 py-2 rounded-xl font-bold">+ Thêm nhân viên</button>
+      <div className="flex flex-wrap gap-2 justify-between items-center mb-4 md:mb-8">
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Quản Lý Nhân Viên</h1>
+        <button onClick={moThem} className="bg-vnpt-blue text-white px-4 md:px-6 py-2 rounded-xl font-bold">+ Thêm nhân viên</button>
       </div>
 
       <div className="bg-white rounded-2xl shadow-soft overflow-x-auto">
-        <table className="w-full text-left">
+        {/* Điện thoại: danh sách dạng thẻ */}
+        <ul className="md:hidden divide-y divide-gray-100">
+          {danhSach.map((nv) => (
+            <li key={nv.taiKhoan} className="p-4">
+              <div className="flex justify-between items-center gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-gray-800 truncate">{nv.hoTen}</p>
+                  <p className="text-sm text-vnpt-blue font-semibold">{nv.taiKhoan}</p>
+                </div>
+                <span className={`px-2 py-1 rounded-full text-xs font-bold ${nv.biKhoa ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`}>{nv.biKhoa ? 'Đã khóa' : 'Hoạt động'}</span>
+              </div>
+              <p className="text-sm text-gray-600 mt-1">Đang xử lý: <strong>{nv.dangXuLy}</strong> đơn
+                {nv.biKhoa && nv.dangXuLy > 0 && <span className="ml-2 text-xs font-bold text-red-500">Cần phân công lại</span>}</p>
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => moSua(nv)} className="flex-1 h-9 rounded-xl bg-blue-50 text-vnpt-blue text-sm font-bold">Sửa</button>
+                <button onClick={() => doiKhoa(nv)} className={`flex-1 h-9 rounded-xl text-sm font-bold ${nv.biKhoa ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>{nv.biKhoa ? 'Mở khóa' : 'Khóa'}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden md:table w-full text-left">
           <thead>
             <tr className="bg-gray-50 text-gray-500 text-sm">
               {['Tài khoản', 'Họ tên', 'Đơn đang xử lý', 'Trạng thái', 'Thao tác'].map((c) => <th key={c} className="p-4">{c}</th>)}
