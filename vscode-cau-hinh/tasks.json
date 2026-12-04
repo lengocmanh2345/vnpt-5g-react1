@@ -1,0 +1,48 @@
+{
+  // Chạy: Ctrl+Shift+B  →  khởi động cả backend (cổng 5000) và web (cổng 5173)
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Backend (cổng 5000)",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["start"],
+      "options": { "cwd": "${workspaceFolder}/vnpt-5g-backend" },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "^__khong_dung__$" },
+        "background": { "activesBegin": ".", "beginsPattern": ".", "endsPattern": "Backend đang chạy" }
+      },
+      "presentation": { "panel": "dedicated", "group": "chay" }
+    },
+    {
+      "label": "Web (cổng 5173)",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["run", "dev"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "^__khong_dung__$" },
+        "background": { "activesBegin": ".", "beginsPattern": ".", "endsPattern": "Local:" }
+      },
+      "presentation": { "panel": "dedicated", "group": "chay" }
+    },
+    {
+      "label": "Chạy toàn bộ hệ thống",
+      "dependsOn": ["Backend (cổng 5000)", "Web (cổng 5173)"],
+      "dependsOrder": "parallel",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Kiểm thử backend (npm test)",
+      "type": "shell",
+      "command": "node",
+      "args": ["--test", "--test-concurrency=1", "--test-reporter=spec", "tests/api.test.js"],
+      "options": { "cwd": "${workspaceFolder}/vnpt-5g-backend" },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

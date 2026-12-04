@@ -12,7 +12,13 @@
   "dependencies": {
     "@google/genai": "^3.6.1",
     "@google/generative-ai": "^0.24.1",
+    "bcryptjs": "^3.0.3",
     "chart.js": "^4.6.2",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.26.1",
     "react": "^19.3.1",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^19.3.1",
@@ -31,5 +37,18 @@
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.19",
     "vite": "^8.4.0"
-  }
+  },
+  "description": "This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.",
+  "main": "eslint.config.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lengocmanh2345/vnpt-5g-react1.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/lengocmanh2345/vnpt-5g-react1/issues"
+  },
+  "homepage": "https://github.com/lengocmanh2345/vnpt-5g-react1#readme"
 }
