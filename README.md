@@ -1,16 +1,101 @@
-# React + Vite
+# Hệ thống đăng ký và quản lý dịch vụ 5G – VNPT
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Báo cáo thực tập tốt nghiệp – Lê Ngọc Mạnh.
 
-Currently, two official plugins are available:
+Website cho phép khách hàng xem gói cước 5G, gửi yêu cầu (đăng ký mới, đổi gói, ngừng dịch vụ, báo sự cố),
+được tư vấn trực tuyến; quản trị viên tiếp nhận và phân công; nhân viên xử lý và cập nhật trạng thái.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Kiến trúc
 
-## React Compiler
+```
+Trình duyệt (ReactJS + Vite + Tailwind)  ──HTTP/JSON──►  Backend (Node.js + Express)  ──SQL──►  MySQL
+  giao diện, biểu mẫu, hiển thị                          xác thực JWT, phân quyền,               lưu trữ tập trung,
+  (chỉ giữ token đăng nhập)                              kiểm tra dữ liệu, nghiệp vụ, REST API   ràng buộc toàn vẹn
+                                                         gọi Gemini (trợ lý AI) từ máy chủ
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Thư mục | Nội dung |
+|---|---|
+| `src/` | Frontend React: `pages/` (public, admin, staff), `components/`, `utils/` (gọi API) |
+| `src/utils/api.js` | Điểm gọi API duy nhất, đọc địa chỉ backend từ `VITE_API_URL` |
+| `vnpt-5g-backend/app.js` | Khởi tạo Express, middleware bảo mật, xử lý lỗi tập trung |
+| `vnpt-5g-backend/routes/` | REST API theo chức năng: `auth`, `users`, `packages`, `requests`, `chat`, `notifications`, `stats` |
+| `vnpt-5g-backend/middleware/auth.js` | Xác thực JWT, đọc lại vai trò từ CSDL, phân quyền |
+| `vnpt-5g-backend/database/` | Script tạo CSDL, dữ liệu thử nghiệm, truy vấn mẫu, tài khoản CSDL, sao lưu/phục hồi |
+| `vnpt-5g-backend/tests/` | Kiểm thử tự động TC01–TC12 |
+| `docs/` | Danh sách API, kết quả kiểm thử, ghi chú kỹ thuật |
 
-## Expanding the ESLint configuration
+## Cài đặt và chạy
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Yêu cầu: Node.js 18+, MySQL 8.0.16+ (hoặc MariaDB 10.5+, XAMPP bản mới cũng được).
+
+### 1. Tạo cơ sở dữ liệu
+
+```bash
+cd vnpt-5g-backend
+mysql -u root -p < database/schema.sql          # tạo CSDL vnpt_5g_db (XÓA bản cũ nếu có)
+mysql -u root -p vnpt_5g_db < database/seed.sql # dữ liệu thử nghiệm
+mysql -u root -p < database/db-user.sql         # tài khoản vnpt_app cho backend (nhớ đổi mật khẩu trong file)
+```
+
+Trên Windows dùng XAMPP: chạy các lệnh trên trong `C:\xampp\mysql\bin`, hoặc mở phpMyAdmin → Import lần lượt từng file.
+
+### 2. Chạy backend
+
+```bash
+cd vnpt-5g-backend
+cp .env.example .env      # Windows: copy .env.example .env
+# Mở .env, điền DB_PASSWORD và JWT_SECRET (chuỗi ngẫu nhiên ≥ 32 ký tự):
+#   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+npm install
+npm start                 # http://localhost:5000  –  kiểm tra: http://localhost:5000/api/health
+```
+
+### 3. Chạy frontend
+
+```bash
+# ở thư mục gốc dự án
+cp .env.example .env
+npm install
+npm run dev               # http://localhost:5173
+```
+
+### Tài khoản demo (từ `seed.sql`)
+
+| Vai trò | Đăng nhập | Mật khẩu |
+|---|---|---|
+| Quản trị viên | `admin` | `Admin@123` |
+| Nhân viên | `nv01`, `nv02` | `Nhanvien@123` |
+| Khách hàng | `0912000001` … `0912000004` | `Khach@123` |
+
+Dữ liệu khách hàng trong `seed.sql` là **dữ liệu giả lập**.
+
+## Kiểm thử
+
+```bash
+cd vnpt-5g-backend
+npm test                          # TC01–TC11 + kiểm thử bảo mật chat (cần CSDL đã nạp seed.sql)
+bash tests/tc12-backup.sh         # TC12 sao lưu – phục hồi (cần quyền root MySQL)
+```
+
+Kết quả chi tiết: [`docs/KET_QUA_KIEM_THU.md`](docs/KET_QUA_KIEM_THU.md).
+
+## Sao lưu và phục hồi
+
+```bash
+bash database/backup.sh                          # tạo database/backups/vnpt_5g_db_<ngày giờ>.sql
+bash database/restore.sh database/backups/<file>.sql
+```
+
+Windows: `database\backup.bat` và `database\restore.bat <file>` (sửa `MYSQL_BIN` nếu không dùng XAMPP).
+
+## Trợ lý AI (không bắt buộc)
+
+Đặt `GEMINI_API_KEY` trong `vnpt-5g-backend/.env`. Khóa chỉ nằm ở máy chủ; trình duyệt không bao giờ nhận được.
+Không đặt khóa thì hệ thống vẫn chạy, khách chờ nhân viên trả lời.
+
+## Ghi chú về mã nguồn kế thừa
+
+- Khung dự án tạo từ template chính thức `create-vite` (React), giấy phép MIT.
+- Thư viện: React, React Router, Tailwind CSS, Chart.js / react-chartjs-2, Express, mysql2, bcryptjs, jsonwebtoken, helmet, cors (đều mã nguồn mở, xem `package.json`).
+- Có sử dụng công cụ AI hỗ trợ lập trình; phần nào do AI hỗ trợ được nêu trong báo cáo.
